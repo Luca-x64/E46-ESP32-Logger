@@ -1,9 +1,13 @@
 param(
     [switch]$Upload,
     [string]$Port = 'COM5',
-    [switch]$RestoreMain
+    [switch]$RestoreMain,
+    [switch]$EnumerationOnly,
+    [switch]$Ms42Read,
+    [switch]$Ms42Monitor
 )
 $ErrorActionPreference = 'Stop'
+if (([int]$RestoreMain.IsPresent + [int]$EnumerationOnly.IsPresent + [int]$Ms42Read.IsPresent + [int]$Ms42Monitor.IsPresent) -gt 1) { throw 'RestoreMain, EnumerationOnly, Ms42Read and Ms42Monitor are mutually exclusive.' }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $venvPython = Join-Path $projectRoot '.tools\venv\Scripts\python.exe'
 $oldCore = $env:PLATFORMIO_CORE_DIR
@@ -22,7 +26,7 @@ try {
         & $venvPython -m pip install --disable-pip-version-check --no-cache-dir 'platformio>=6,<7'
         if ($LASTEXITCODE -ne 0) { throw 'PlatformIO installation failed. Internet access is required.' }
     }
-    $buildEnvironment = if ($RestoreMain) { 'esp32s3' } else { 'esp32s3-usb-probe' }
+    $buildEnvironment = if ($RestoreMain) { 'esp32s3' } elseif ($EnumerationOnly) { 'esp32s3-usb-enumeration' } elseif ($Ms42Read) { 'esp32s3-ms42-probe' } elseif ($Ms42Monitor) { 'esp32s3-ms42-monitor' } else { 'esp32s3-usb-probe' }
     & $venvPython -m platformio run -e $buildEnvironment
     if ($LASTEXITCODE -ne 0) { throw 'Build failed; nothing has been uploaded.' }
     if ($Upload) {

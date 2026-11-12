@@ -1,27 +1,30 @@
-# Handoff E46-ESP32
+# Handoff
 
-Aggiornamento documentale: 11 novembre 2026. Il progetto era chiamato MS42; i percorsi del vecchio PC nei log sono storici. Le precedenti istruzioni AGENTS.md sono state revocate dall'utente; questo documento orienta sullo stato attuale senza ripristinarle.
+Aggiornato al 12 novembre 2026. [Stato ed evidenze](STATO_E_VERIFICHE.md) è il riferimento per firmware caricato, hash e prove; [guida](GUIDA_UTENTE.md) per i comandi, [roadmap](../ROADMAP.md) per il seguito.
 
-## Documenti di riferimento
+## Stato da cui riprendere
 
-| Per sapere… | Leggere |
-|---|---|
-| Cosa è implementato e quali prove sono state fatte | [Stato ed evidenze](STATO_E_VERIFICHE.md) |
-| Come funzionano main.cpp, KLine.h e CarCore.h | [Architettura](ARCHITETTURA.md) |
-| Come compilare, usare la console e preparare nuove prove | [Guida utente](GUIDA_UTENTE.md) |
-| Quali PID e fonti K-line/DS2 sono disponibili | [TLDR](../quick_read_TLDR.md) |
-| Cosa sviluppare e in quale ordine | [Roadmap](../ROADMAP.md) |
-| Quali appunti elettrici rimangono da verificare | [Appunti hardware](APPUNTI_HARDWARE.md) |
-| Da dove provengono le decisioni | [LAST_CHAT storico](../LAST_CHAT.md) e [archivio](../archivio/README.md) |
+Il monitor `esp32s3-ms42-monitor` aggiornato è caricato su COM5. Nuova modalità `LIVE_MS42` continua a circa 1 Hz fino a STOP, errore o distacco FTDI; READ/START restano limitati a dieci tentativi. Nessun invio al boot/riconnessione, nessuna ripartenza dopo guasto. Contatore a 32 bit saturante, console `reads=N mode=live|bounded`. Il solo distacco PC/chiusura console non invia STOP.
 
-## Punto di ripartenza
+Test software superati e build main/monitor riuscite. Sulla vettura, motore al minimo confermato: un minuto, 60 risposte valide, zero errori; RPM 746–760, refrigerante 58,50–62,25 °C, STFT variabili. CLI, Python e console concordano. [Stato, hash, log e limiti](STATO_E_VERIFICHE.md). Nuovo script `scripts/ms42_live_capture.py --seconds 60` registra ed esegue STOP a fine durata/interruzione gestita.
 
-Aggiornamento successivo al riordino: strumenti Windows installati dall'utente; build `esp32s3-usb-probe` e upload esptool su COM5 riusciti. La scheda esegue ora il probe USB, con stack avviato e memoria corretta, ma **nessuna periferica enumerata**: `devices=0` con chiavetta USB-C indicata dall'utente. Ripartire dal confronto della chiavetta sul PC e dalla verifica del percorso OTG; vedere [prova e log](PROVA_USB_OTG.md). Non dichiarare già verificati porta dati, alimentazione, FTDI o auto. Il sorgente principale e CarCore restano invariati; il ripristino del firmware principale è descritto nella prova.
+STOP già accettato, nessun altro TX/frame nei cinque secondi osservati. Ultimo stato `limit ready=yes reads=60 samples=60 data=stale mode=bounded`, `rx=2580 tx=300`, errori zero; COM chiusa. L'utente ha chiesto di fermare tutto e spegnere la macchina; confermato che può farlo. Non presumere che sia ancora accesa: riconfermare le condizioni prima di nuove letture. Nessuna registrazione attiva.
 
-Il prossimo risultato atteso è il trasporto USB-OTG Host FTDI verso il cavo BMW, con console separata UART0/QinHeng. `EspKWire` è tuttora un adattatore UART/GPIO; abilitare `CAR_ENABLE_KLINE` non aggiunge il trasporto USB. La console e il profilo memoria sono già stati corretti: la diagnosi di console muta del vecchio contesto è superata da LAST_CHAT.
+Le prove storiche di STOP pendente, limite e hotplug a riposo restano documentate con il precedente hash. L'utente non desidera la prova di distacco durante acquisizione. INPA ancora rinviato, sensori non calibrati con strumenti esterni; pressostato e pressione olio esclusi.
 
-I dati vettura sono dichiarazioni del progetto; le prove console/flash/PSRAM sono riportate dalla sessione precedente; la compatibilità diagnostica MS42 rimane da dimostrare. Non esiste ancora una cattura della vettura usata dai test host. Le regole cruise/tasti e la tabella CAN sono vuote.
+Nuovo terminale PC `Apri-monitor-MS42.cmd` / `scripts/ms42_dashboard.py`: apertura passiva, L avvia LIVE, S STOP, Q/Ctrl+C STOP con conferma e chiusura. Mostra RPM, velocità, acqua; olio `-- non validata`. Sette test offline e anteprima superati, inclusa riproduzione dei 60 campioni; uso interattivo live non ancora verificato. Nessun upload, apertura COM o richiesta ECU durante questa aggiunta. [Istruzioni](GUIDA_UTENTE.md#terminale-compatto-sul-pc).
 
-La roadmap conserva le decisioni dell'utente: I-bus successivo RX-only, CAN fuori MVP, pagine ridotte, cruise abilitato anche in standby bloccante, indicatore marcia futuro e LED opzionali. La sospensione delle richieste di pagina è ancora una proposta. Questi punti descrivono requisiti e limiti correnti, non funzionalità completate.
+## Confini e contratti
 
-Per nuove verifiche registrare separatamente data, comando, ambiente, esito e limiti di test host, build target e prova hardware. Nel riordino sono stati controllati solo documenti, collegamenti e integrità dei file preservati.
+Ultima indicazione utente: ignorare pressostato e pressione olio, procedere con robustezza e validazione valori. Prova continua di un minuto completata e arrestata su richiesta dell’utente; non estendere la ricerca ai segnali olio esclusi.
+
+
+- Main USB opt-in, macro `CAR_ENABLE_USB_MS42=1`; ambiente predefinito `esp32s3` senza USB DS2. Probe separati, ciclo USB condiviso. [Specifica monitor](MS42_MONITOR.md).
+- Unico comando ECU consentito `12050B031F`. START è un ciclo esplicito fino al budget residuo di dieci tentativi per connessione; STOP non rinnova il budget. LIVE esplicito prosegue oltre dieci senza azzerare i contatori; non supera blocchi per errore. Nessun avvio automatico, retry, scansione, scrittura o attuazione.
+- Store contiene otto metriche con `Source::Ms42`, MAF in g/s e timestamp. Olio/radiatore candidati non pubblicati, carico mg/stroke non associato al carico OBD percentuale. STFT non è lambda/AFR; O2 e pressione olio indisponibili.
+- Ricerca parametri conclusa con limiti: manca una definizione diagnostica completa per O2/pressostato. Il file MS420DS0.PRG non è stato trovato nei tre percorsi standard controllati; non è stata eseguita una ricerca di tutto il PC né avviato INPA. [Fonti e seguito offline](MS42_ANALOG_DECODING.md#ricerca-mirata-dei-campi-mancanti--12-novembre-2026).
+- Log storici e fixture restano integri, incluse le vecchie righe multibyte errate: usare i risultati corretti collegati nel rapporto. Nessun nuovo cablaggio o acquisto deciso.
+
+## Documentazione
+
+Aggiornare lo stato in luogo; collegare log/fixture e rapporti datati senza aggiungere blocchi di stato a ogni documento. I dettagli nuovi del monitor hanno una specifica dedicata; la ricerca segnali è nel decoder. Il [backup](../archivio/README.md) conserva i testi precedenti. Le istruzioni revocate di AGENTS non vengono ripristinate.

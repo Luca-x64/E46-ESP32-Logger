@@ -1,6 +1,6 @@
 # Architettura e funzionamento del firmware
 
-Riscontro sul codice dell'11 novembre 2026. Questo documento riunisce le spiegazioni precedenti di main.cpp, KLine.h e CarCore.h e i dettagli tecnici dell'handoff. Per prove storiche e limiti hardware vedere [Stato ed evidenze](STATO_E_VERIFICHE.md); per l'uso pratico vedere [Guida utente](GUIDA_UTENTE.md).
+Ambito: firmware principale `src/main.cpp` e CarCore, riscontrati l'11 novembre 2026. Il [monitor MS42](MS42_MONITOR.md) integra ora USB FTDI/DS2 in un ambiente esplicito dello stesso main e aggiorna Store. Il [probe DS2](MS42_DS2_PROBE.md) resta separato. Le sezioni ISO 9141/GPIO sotto descrivono il percorso del main predefinito. Stato delle prove al 12 novembre nel documento collegato sotto. Questo documento riunisce le spiegazioni precedenti di main.cpp, KLine.h e CarCore.h e i dettagli tecnici dell'handoff. Per prove storiche e limiti hardware vedere [Stato ed evidenze](STATO_E_VERIFICHE.md); per l'uso pratico vedere [Guida utente](GUIDA_UTENTE.md).
 
 ## Mappa del codice
 
@@ -26,11 +26,11 @@ I-bus RX / CAN listen-only → Frame → regole → Navigation
                                     CAN → Store
 ```
 
-Il backend **USB-OTG Host FTDI dell'MVP è assente**. `KWire` richiede anche controllo del livello linea e lettura RX per lo slow init: il futuro FTDI deve soddisfare queste operazioni con un meccanismo verificato o richiedere un adattamento del contratto. Non basta sostituire read/write o impostare GPIO.
+Il main predefinito usa `EspKWire` su UART/GPIO. L'ambiente `esp32s3-ms42-monitor` seleziona invece FTDI/DS2, con gli altri bus disabilitati. `KWire` include operazioni di controllo linea per lo slow init ISO 9141; non è un'interfaccia direttamente intercambiabile con FTDI. Il probe DS2 ha protocollo e macchina a stati propri.
 
-La [prova USB Host](PROVA_USB_OTG.md) è isolata in `src/usb_host_probe.cpp` e selezionata dall'ambiente `esp32s3-usb-probe`; l'ambiente principale esclude quel file. La prova usa un task per gli eventi della libreria e il loop Arduino per il client e i descrittori, senza accedere a Store o ai driver veicolo. Build e upload su COM5 sono riusciti, lo stack si avvia sul dispositivo; l'enumerazione della periferica non è ancora riuscita (`devices=0`).
+I probe USB rimangono in `src/usb_host_probe.cpp`, escluso dal main. Condividono con il monitor `usb_host_runtime.h`: task per eventi della libreria, loop Arduino per client/trasporto. I probe non accedono a Store; il monitor vi pubblica otto metriche con `Source::Ms42`. Modalità e comandi nella [guida](GUIDA_UTENTE.md).
 
-Il nucleo è header-only e indipendente da Arduino. Il loop applicativo è il solo proprietario di Store e navigazione; i driver ESP-IDF gestiscono internamente le code. Eventuali task USB futuri richiederanno ownership o snapshot espliciti prima di condividere lo stato.
+Il nucleo è header-only e indipendente da Arduino. Il loop applicativo è il solo proprietario di Store e navigazione; i driver ESP-IDF gestiscono internamente le code. Il task USB gestisce gli eventi di libreria; solo il loop aggiorna controller, snapshot e Store.
 
 ## main.cpp — coordinamento e hardware
 
@@ -52,7 +52,7 @@ Il nucleo è header-only e indipendente da Arduino. Il loop applicativo è il so
 
 ## Contratti dei dati
 
-`Store` conserva per ogni `Metric`: valore, timestamp a 32 bit, validità e sorgente. `fresh()` usa sottrazione unsigned, valida anche al wrap di `millis()` per gli intervalli brevi utilizzati. Un errore non trasforma una misura in zero: resta l'ultimo campione con timestamp originale, poi viene mostrato scaduto. Non sono accettati NaN/Inf. Se più driver scrivono la stessa metrica prevale l'ultimo aggiornamento; un profilo di produzione dovrebbe assegnare una sorgente autorevole o aggiungere arbitraggio esplicito.
+`Store` conserva per ogni `Metric`: valore, timestamp a 32 bit, validità e sorgente. `fresh()` usa sottrazione unsigned, valida anche al wrap di `millis()` per gli intervalli brevi utilizzati. Un errore non trasforma una misura in zero: resta l'ultimo campione con timestamp originale, poi viene mostrato scaduto. Non sono accettati NaN/Inf. Il monitor pubblica `Source::Ms42` e invalida questa sorgente su disconnessione/errore. Se più driver scrivono la stessa metrica prevale l'ultimo aggiornamento; un profilo di produzione dovrebbe assegnare una sorgente autorevole o aggiungere arbitraggio esplicito.
 
 `decodePid()` accetta solo payload Mode 01 già estratti e controlla la lunghezza minima. Il driver di trasporto verifica lunghezza esatta, header, sorgente, servizio, PID e checksum. `Source::Sensor` è disponibile per sensori futuri. La tabella completa dei PID è nel [TLDR](../quick_read_TLDR.md#pid-diagnostici-implementati).
 
@@ -86,7 +86,7 @@ errore handshake / 3 transazioni fallite / discovery fallita -> Backoff -> Idle
 - Tre transazioni fallite consecutive provocano riconnessione dopo 10 s. Un errore di discovery provoca backoff immediato. Nessuna ricerca aggressiva di indirizzi/protocolli.
 - Risposte negative `7F 01 NRC` valide vengono registrate in `lastNegative` e trattate come fallimento della transazione. Non esiste gestione avanzata response-pending o disabilitazione dinamica dei PID che negano la risposta.
 
-L'inizializzazione è K-only: una ECU che richieda L-line necessita un adattamento esplicito. UART diretta, non comandi AT ELM327. Non sono implementati fast init, KWP, DS2, servizi diagnostici di scrittura, cancellazione DTC, coding o attuazioni. Una futura classe protocollo deve conservare l'interfaccia verso Store ma avere framing e handshake propri.
+L'inizializzazione è K-only: una ECU che richieda L-line necessita un adattamento esplicito. UART diretta, non comandi AT ELM327. In questo driver ISO non sono implementati fast init, KWP, DS2, servizi diagnostici di scrittura, cancellazione DTC, coding o attuazioni. Una futura classe protocollo deve conservare l'interfaccia verso Store ma avere framing e handshake propri.
 
 ## CAN e I-bus
 
@@ -130,7 +130,7 @@ Le regole attuali confrontano un byte mascherato e non validano contatori/fresch
 
 ## Configurazione e impostazioni conservative
 
-Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configurazione è coerente con l'MVP previsto su USB-OTG: il cavo FT232R non usa GPIO UART e il suo collegamento host resta da verificare. Una futura configurazione `local_config.h` riguarda interfacce GPIO e transceiver esterni con schema verificato; le macro abilitano interfacce e assegnano pin. Il resto è in `config.h`, il profilo veicolo in `vehicle_profile.h`. La configurazione richiede ricompilazione.
+Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configurazione è coerente con l'MVP previsto su USB-OTG: il cavo FT232R non usa GPIO UART e la modalità monitor lo integra tramite un ambiente di build esplicito. Una futura configurazione `local_config.h` riguarda interfacce GPIO e transceiver esterni con schema verificato; le macro abilitano interfacce e assegnano pin. Il resto è in `config.h`, il profilo veicolo in `vehicle_profile.h`. La configurazione richiede ricompilazione.
 
 | Parametro | Significato nel codice |
 |---|---|
@@ -142,7 +142,7 @@ Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configura
 | `canBitrate` | Default 500000, ipotesi non verificata sulla vettura |
 | `kEcho`, `ecuSource` | Eco abilitata; -1 seleziona la prima ECU con risposta PID 00 valida |
 | `pollMs` | 150 ms dopo la transazione; non è una frequenza per ciascuna misura |
-| `staleMs`, `renderMs` | Scadenza misure 10000 ms, aggiornamento console 1000 ms |
+| `staleMs`, `renderMs` | Scadenza 10000 ms nel main predefinito, 3000 ms nel monitor MS42; console 1000 ms |
 | `cruiseFreshMs`, `wheelReleaseMs`, `debounceMs` | Stato cruise 500 ms, riarmo per silenzio oltre 250 ms, debounce pulsante 35 ms |
 | `rawLog` | Cattura frame sulla console, false per default |
 
@@ -150,7 +150,7 @@ Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configura
 
 ## Limiti e punti di estensione
 
-Il trasporto attuale e il parser ISO non implementano DS2, KWP2000, ISO-TP/OBD su CAN, CAN FD, coding, cancellazione DTC o attuazioni. `Source::Sensor` e `Renderer` sono punti di estensione, non driver già disponibili. La lista di polling è indipendente dalla pagina e non ha priorità o frequenze per singola misura.
+Il trasporto UART e il parser ISO del main non implementano DS2, KWP2000, ISO-TP/OBD su CAN, CAN FD, coding, cancellazione DTC o attuazioni. `Source::Sensor` e `Renderer` sono punti di estensione, non driver già disponibili. La lista di polling è indipendente dalla pagina e non ha priorità o frequenze per singola misura.
 
 Per verificare cambiamenti al nucleo si usa la suite host, con stimoli validi, corrotti, limiti, timeout e dati scaduti. La build target verifica anche gli adattatori Arduino/ESP-IDF; soltanto prove hardware separate possono validare trasporto, tempi e vettura. Le verifiche storiche sono registrate in [Stato ed evidenze](STATO_E_VERIFICHE.md), senza attribuirle a questo riordino.
 

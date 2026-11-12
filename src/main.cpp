@@ -6,6 +6,10 @@
 #include <KLine.h>
 #include "config.h"
 #include "vehicle_profile.h"
+#if CAR_ENABLE_USB_MS42
+#include "ms42_monitor_app.h"
+static_assert(!cfg::enableK && !cfg::enableCan && !cfg::enableIbus, "MS42 USB monitor requires GPIO vehicle buses disabled");
+#endif
 
 using namespace car;
 Store dataStore;
@@ -143,11 +147,18 @@ void setup(){
   if(cfg::enableCan)canRunning=startCan();
   if(cfg::enableIbus)ibusRunning=startIbus();
   if(cfg::enableK)diagnostic.begin(millis());
+#if CAR_ENABLE_USB_MS42
+  Ms42App::begin();
+#endif
 }
 void loop(){
   uint32_t now=millis();
   static uint32_t lastRender=0;static size_t lastPage=999;
   if(!configOk){if(age(now,lastRender)>1000){emit("ERROR configurazione GPIO/timing non valida; interfacce ferme\n");lastRender=now;}delay(1);return;}
+#if CAR_ENABLE_USB_MS42
+  Ms42App::poll(dataStore);
+  now=millis();
+#endif
   if(cfg::enableK)diagnostic.tick(now);
   if(canRunning){
     twai_message_t msg;
@@ -167,9 +178,15 @@ void loop(){
     for(int i=0;i<n;++i){Frame f;if(ibusParser.feed(bytes[i],now,f)){++ibusFrames;handleFrame(f,now);}}
   }
   if(cfg::button>=0 && button.update(digitalRead(cfg::button)==LOW,now,cfg::debounceMs))navigation.move(1);
-  // USB preview controls, no bus writes: n = next, p = previous.
+  // Legacy console keeps single-character page controls. Monitor uses whole lines.
+#if !CAR_ENABLE_USB_MS42
   for(unsigned i=0;i<8 && Serial.available();++i){int c=Serial.read();if(c=='n')navigation.move(1);if(c=='p')navigation.move(-1);}
+  #endif
   if(age(now,lastRender)>=cfg::renderMs || lastPage!=navigation.index()){
+#if CAR_ENABLE_USB_MS42
+    Ms42App::render(dataStore,now);
+    lastRender=now;lastPage=navigation.index();
+#else
     renderer.render(pages[navigation.index()],dataStore,now);lastRender=now;lastPage=navigation.index();
     char line[240];
     snprintf(line,sizeof(line),"STATUS CAN=%s/%lu IBUS=%s/%lu K=%s replies=%lu err=%lu timeout=%lu kw=%lu drop=%lu\n",
@@ -180,6 +197,7 @@ void loop(){
     snprintf(line,sizeof(line),"DETAIL ecu=%d keywords=%02X/%02X nrc=%02X ibus_checksum_or_gap=%lu uart_errors=%lu\n",
       diagnostic.selectedEcu(),diagnostic.keyword1(),diagnostic.keyword2(),diagnostic.lastNegative,
       (unsigned long)ibusParser.errors,(unsigned long)uartErrors);emit(line);
+#endif
   }
   delay(1);
 }

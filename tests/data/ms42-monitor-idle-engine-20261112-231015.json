@@ -1,0 +1,391 @@
+{
+  "conditions": "User confirmed USB OTG unplug/replug and engine started; requested stationary outdoors neutral handbrake idle without throttle",
+  "log": "ms42-monitor-idle-engine-20261112-231015.txt",
+  "events": [
+    {
+      "elapsed_s": 2.568,
+      "event": "HOST START_MS42"
+    },
+    {
+      "elapsed_s": 18.605,
+      "event": "HOST STOP_MS42"
+    },
+    {
+      "elapsed_s": 21.026,
+      "event": "HOST STOP_MS42"
+    }
+  ],
+  "frames": [
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2031922 echo=yes raw=1226A0040300000000915D63555BDD048E1D24A4E47B4A8780008000FEFE00002424080900AB",
+      "raw": "1226A0040300000000915D63555BDD048E1D24A4E47B4A8780008000FEFE00002424080900AB",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1027,
+        "coolant_raw": 99,
+        "coolant_c": 26.25,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 36.25,
+        "injection_ms": 4.664,
+        "ignition_deg": -10.88,
+        "idle_actuator_pct": 11.38,
+        "idle_duty_pct": 64.41,
+        "load_mg_stroke": 196.094,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2032913 echo=yes raw=1226A003FB000000008E5D63555BDB04961D5CA53E7C4B8680008000FEFE000023AC0909007F",
+      "raw": "1226A003FB000000008E5D63555BDB04961D5CA53E7C4B8680008000FEFE000023AC0909007F",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1019,
+        "coolant_raw": 99,
+        "coolant_c": 26.25,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.663,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 35.5,
+        "injection_ms": 4.696,
+        "ignition_deg": -10.12,
+        "idle_actuator_pct": 11.47,
+        "idle_duty_pct": 64.55,
+        "load_mg_stroke": 193.551,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2033953 echo=yes raw=1226A0040500000000915D63555BDE049D1D6CA5B47B518680008000FEFE0000241209090089",
+      "raw": "1226A0040500000000915D63555BDE049D1D6CA5B47B518680008000FEFE0000241209090089",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1029,
+        "coolant_raw": 99,
+        "coolant_c": 26.25,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.663,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 36.25,
+        "injection_ms": 4.724,
+        "ignition_deg": -11.25,
+        "idle_actuator_pct": 11.49,
+        "idle_duty_pct": 64.73,
+        "load_mg_stroke": 195.713,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2034961 echo=yes raw=1226A003FA00000000905D64555BDC049E1CB8A3BA7B538780008000FEFE000024360809008D",
+      "raw": "1226A003FA00000000905D64555BDC049E1CB8A3BA7B538780008000FEFE000024360809008D",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1018,
+        "coolant_raw": 100,
+        "coolant_c": 27.0,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 36.0,
+        "injection_ms": 4.728,
+        "ignition_deg": -10.5,
+        "idle_actuator_pct": 11.22,
+        "idle_duty_pct": 63.96,
+        "load_mg_stroke": 196.476,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2035953 echo=yes raw=1226A0040400000000925D64555BDE049C1C68A4727B538780008000FEFE0000245B08090004",
+      "raw": "1226A0040400000000925D64555BDE049C1C68A4727B538780008000FEFE0000245B08090004",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1028,
+        "coolant_raw": 100,
+        "coolant_c": 27.0,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 36.5,
+        "injection_ms": 4.72,
+        "ignition_deg": -11.25,
+        "idle_actuator_pct": 11.1,
+        "idle_duty_pct": 64.24,
+        "load_mg_stroke": 197.26,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2036960 echo=yes raw=1226A003FF00000000905D64555BDD04921C1AA3F97B548780008000FEFE00002409070A0050",
+      "raw": "1226A003FF00000000905D64555BDD04921C1AA3F97B548780008000FEFE00002409070A0050",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1023,
+        "coolant_raw": 100,
+        "coolant_c": 27.0,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 36.0,
+        "injection_ms": 4.68,
+        "ignition_deg": -10.88,
+        "idle_actuator_pct": 10.98,
+        "idle_duty_pct": 64.05,
+        "load_mg_stroke": 195.522,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2037952 echo=yes raw=1226A0040B000000008F5D65555BDF04851B7EA3597A558780008000FEFE0000235E09090036",
+      "raw": "1226A0040B000000008F5D65555BDF04851B7EA3597A558780008000FEFE0000235E09090036",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1035,
+        "coolant_raw": 101,
+        "coolant_c": 27.75,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 35.75,
+        "injection_ms": 4.628,
+        "ignition_deg": -11.62,
+        "idle_actuator_pct": 10.74,
+        "idle_duty_pct": 63.81,
+        "load_mg_stroke": 191.898,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2038960 echo=yes raw=1226A003FB000000008F5D65555BDD04841B22A234794C8780008000FEFE000023EC0C09005F",
+      "raw": "1226A003FB000000008F5D65555BDD04841B22A234794C8780008000FEFE000023EC0C09005F",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 1019,
+        "coolant_raw": 101,
+        "coolant_c": 27.75,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 35.75,
+        "injection_ms": 4.624,
+        "ignition_deg": -10.88,
+        "idle_actuator_pct": 10.6,
+        "idle_duty_pct": 63.36,
+        "load_mg_stroke": 194.907,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2040000 echo=yes raw=1226A003E0000000008A5D65555BD804751B60A111794D8780008000FEFE0000239C0B0A00A4",
+      "raw": "1226A003E0000000008A5D65555BD804751B60A111794D8780008000FEFE0000239C0B0A00A4",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 992,
+        "coolant_raw": 101,
+        "coolant_c": 27.75,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 34.5,
+        "injection_ms": 4.564,
+        "ignition_deg": -9.0,
+        "idle_actuator_pct": 10.69,
+        "idle_duty_pct": 62.92,
+        "load_mg_stroke": 193.212,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    },
+    {
+      "console": "MS42_FRAME status=positive_frame_layout_unverified reason=none at=2041007 echo=yes raw=1226A003D900000000855D66555BD904271B609CD3784E8780008000FEFE000022910A0A0032",
+      "raw": "1226A003D900000000855D66555BD904271B609CD3784E8780008000FEFE000022910A0A0032",
+      "decoded": {
+        "frame_valid": true,
+        "rpm": 985,
+        "coolant_raw": 102,
+        "coolant_c": 28.5,
+        "intake_c": 21.75,
+        "oil_candidate_c": 19.667,
+        "radiator_candidate_c": 20.25,
+        "battery_v": 13.765,
+        "stft_b1_pct": 0.0,
+        "stft_b2_pct": 0.0,
+        "maf_kg_h": 33.25,
+        "injection_ms": 4.252,
+        "ignition_deg": -9.38,
+        "idle_actuator_pct": 10.69,
+        "idle_duty_pct": 61.26,
+        "load_mg_stroke": 187.553,
+        "speed_kph": 0,
+        "pedal_pct": 0.0,
+        "throttle_pct": 0.0,
+        "fan_raw": 0,
+        "heater_pct": [
+          99.22,
+          99.22,
+          0.0,
+          0.0
+        ],
+        "lambda_ratio": null,
+        "o2_voltage": null,
+        "interpretation": "MS42_ADX_reference",
+        "independent_measurement_verified": false
+      }
+    }
+  ],
+  "complete": true,
+  "error": null,
+  "baseline": {
+    "monitor": "MS42_MONITOR state=idle reason=none ready=yes reads=0/10 samples=14 data=disconnected_or_error age_ms=386451",
+    "ftdi": "FTDI_STATUS ready=yes rx=0 tx=0 errors=0 malformed=0 dropped=0"
+  },
+  "final": {
+    "monitor": "MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=24 data=stale age_ms=7962",
+    "ftdi": "FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0"
+  },
+  "elapsed_s": 21.514
+}

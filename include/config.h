@@ -31,6 +31,12 @@
 #ifndef CAR_ENABLE_IBUS
 #define CAR_ENABLE_IBUS false
 #endif
+#ifndef CAR_ENABLE_USB_MS42
+#define CAR_ENABLE_USB_MS42 0
+#endif
+#if CAR_ENABLE_USB_MS42 != 0 && CAR_ENABLE_USB_MS42 != 1
+#error "CAR_ENABLE_USB_MS42 must be 0 or 1"
+#endif
 namespace cfg {
 // PC console: UART0 through the board's QinHeng USB-UART bridge (/dev/ttyACM0).
 // Native USB CDC is deliberately disabled in platformio.ini so it cannot steal Serial.
@@ -45,7 +51,7 @@ constexpr int ecuSource=-1; // -1 locks onto the first valid PID 00 response per
 constexpr bool kEcho=true; // transceiver RX observes our own TX
 constexpr uint32_t kIdleMs=3000, kRetryMs=10000, kResponseMs=400;
 constexpr uint32_t kInterByteMs=5, kGapMs=25, pollMs=150;
-constexpr uint32_t staleMs=10000, cruiseFreshMs=500, wheelReleaseMs=250;
+constexpr uint32_t staleMs=CAR_ENABLE_USB_MS42?3000:10000, cruiseFreshMs=500, wheelReleaseMs=250;
 constexpr uint32_t debounceMs=35, renderMs=1000;
 constexpr bool rawLog=false; // bounded serial capture, may drop frames under load
 }

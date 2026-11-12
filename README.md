@@ -1,36 +1,26 @@
 # E46-ESP32
 
-Computer di bordo per BMW E46 320i berlina del 2000, M52TUB20, DME MS42, cambio manuale. Il progetto prima si chiamava **MS42**.
+Lettura dati della BMW E46 320i del 2000, M52TUB20 / MS42, tramite cavo BMW FT232R e USB Host di un ESP32-S3 N16R8. Output sul PC attraverso la porta COM; display e installazione definitiva sono sviluppi futuri.
 
-L'MVP scelto è **ESP32-S3 USB-OTG Host → cavo BMW FT232R → DME**, con output PC tramite USB-UART. Console e memoria N16R8 sono state verificate nella sessione del 10 novembre 2026; il backend USB Host FTDI manca ancora e la comunicazione con la vettura non è dimostrata. Le interfacce veicolo restano disabilitate.
+**Stato al 12 novembre 2026:** trasporto FTDI e letture DS2 riusciti a motore spento. Il decoder corretto è stato verificato anche sulla scheda, confrontando 23 campi con il risultato offline. Integrato un [monitor nel main](docs/MS42_MONITOR.md), con acquisizione esplicita e limitata, timestamp e dati scaduti. Stato del firmware caricato e limiti hardware nel riferimento sotto.
 
-- [TLDR](quick_read_TLDR.md): stato, tabella PID e ricerca K-line/DS2.
-- [Roadmap](ROADMAP.md): priorità e sviluppi futuri.
-- [Guida utente](docs/GUIDA_UTENTE.md): avvio, console e verifiche da eseguire.
-- [Prova USB-OTG](docs/PROVA_USB_OTG.md): probe compilato e caricato; host avviato, periferica ancora non riconosciuta.
-- [Architettura](docs/ARCHITETTURA.md): spiegazione unica di main.cpp, KLine.h e CarCore.h.
-- [Stato ed evidenze](docs/STATO_E_VERIFICHE.md): confronto con lo storico e limiti delle prove.
-- [Handoff](docs/LLM_HANDOFF.md): orientamento per proseguire il lavoro.
+## Dove leggere
 
-## Compilazione e test
+| Documento | Contenuto |
+|---|---|
+| [Stato ed evidenze](docs/STATO_E_VERIFICHE.md) | Stato corrente, prove effettuate e limiti: riferimento unico |
+| [Guida utente](docs/GUIDA_UTENTE.md) | Modalità, compilazione, console e test |
+| [Roadmap](ROADMAP.md) | Prossimi passi e requisiti futuri |
+| [Handoff](docs/LLM_HANDOFF.md) | Ripresa del lavoro senza rileggere lo storico |
+| [Monitor MS42](docs/MS42_MONITOR.md) | Integrazione nel main, acquisizione e dati |
+| [Backend FTDI](docs/FTDI_BACKEND.md) | Contratto del trasporto USB |
+| [Probe MS42](docs/MS42_DS2_PROBE.md), [decoder](docs/MS42_ANALOG_DECODING.md) | Protocollo e interpretazione dei campi |
+| [Dieci letture estese](docs/MS42_EXTENDED_READINGS.md) | Rapporto della prova e risultati corretti |
+| [Architettura](docs/ARCHITETTURA.md), [riferimento PID](quick_read_TLDR.md) | Nucleo e percorso ISO 9141/GPIO del main predefinito |
+| [Appunti hardware](docs/APPUNTI_HARDWARE.md), [prove USB](docs/PROVA_USB_OTG.md) | Identificazione, misure riferite e cronologia USB |
 
-Con [PlatformIO](https://platformio.org/) installato, dalla cartella del progetto:
+## Regola documentale
 
-```sh
-pio run -e esp32s3
-pio device monitor -b 115200
-```
+Aggiornare le sezioni esistenti quando cambia lo stato, senza premettere nuovi resoconti contraddittori. Lo stato corrente vive in un solo documento; guide e specifiche descrivono uso e contratti. Log e fixture conservano le prove originali; i rapporti datati spiegano le correzioni senza alterarle.
 
-Il monitor usa la porta seriale disponibile; se necessario, selezionarla con `--port`. Per compilare il probe USB Host separato: `pio run -e esp32s3-usb-probe`. Istruzioni e limiti della prova sono in [Prova USB-OTG](docs/PROVA_USB_OTG.md).
-
-Per i test del nucleo su PC servono CMake e un compilatore C++17:
-
-```sh
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build -C Debug --output-on-failure
-```
-
-La configurazione locale opzionale si basa su [local_config.example.h](include/local_config.example.h): copiala in `include/local_config.h` e modifica solo i parametri verificati per la propria scheda. Il file locale, le build e gli strumenti installati nel progetto sono esclusi da Git.
-
-[LAST_CHAT.md](LAST_CHAT.md) è la conversazione storica conservata senza modifiche; non è la documentazione aggiornata.
+Il [backup precedente alla sintesi](archivio/README.md) conserva integralmente i documenti riscritti. Le istruzioni precedenti restano revocate come indicato in [AGENTS.md](AGENTS.md).

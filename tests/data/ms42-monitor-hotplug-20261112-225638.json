@@ -1,0 +1,25 @@
+{
+  "log": "ms42-monitor-hotplug-20261112-225638.txt",
+  "baseline": {
+    "state": "stopped",
+    "reads": 4,
+    "samples": 4,
+    "data": "stale",
+    "rx": 172,
+    "tx": 20
+  },
+  "passive_no_commands": true,
+  "disconnect_elapsed_s": 33.15205419999984,
+  "ready_elapsed_s": 37.114426000000094,
+  "observed_after_ready_s": 8,
+  "complete": true,
+  "error": null,
+  "checks": {
+    "disconnect_observed": true,
+    "snapshot_invalidated": true,
+    "FTDI_reconfigured_9600_8E1": true,
+    "retained_samples_no_MCU_reset": true,
+    "no_automatic_TX_RX_after_reconnect": true,
+    "no_old_values_redisplayed": true
+  }
+}

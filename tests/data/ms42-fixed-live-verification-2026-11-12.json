@@ -1,0 +1,43 @@
+{
+  "conditions": "user confirmed same wiring; laptop on battery; ignition on; engine off",
+  "raw": "1226A0000000000000005C5C545BB0000015C48FBAA078718000800000000000000008080066",
+  "offline": {
+    "frame_valid": true,
+    "rpm": 0,
+    "coolant_raw": 92,
+    "coolant_c": 21.0,
+    "intake_c": 21.0,
+    "oil_candidate_c": 18.871,
+    "radiator_candidate_c": 20.25,
+    "battery_v": 11.522,
+    "stft_b1_pct": 0.0,
+    "stft_b2_pct": 0.0,
+    "maf_kg_h": 0.0,
+    "injection_ms": 0.0,
+    "ignition_deg": 6.0,
+    "idle_actuator_pct": 8.5,
+    "idle_duty_pct": 56.14,
+    "load_mg_stroke": 0.0,
+    "speed_kph": 0,
+    "pedal_pct": 0.0,
+    "throttle_pct": 0.0,
+    "fan_raw": 0,
+    "heater_pct": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lambda_ratio": null,
+    "o2_voltage": null,
+    "interpretation": "MS42_ADX_reference",
+    "independent_measurement_verified": false
+  },
+  "log": "ms42-fixed-live-verification-2026-11-12.txt",
+  "firmware_sha256": "c14c9606045581a95375c9f409956104f66a889d2363b55ddadc7f3093d4a90a",
+  "comparison": {
+    "numeric_fields_compared": 23,
+    "all_match_at_console_precision": true,
+    "transport": "tx=5 rx=43 errors=0 malformed=0 dropped=0"
+  }
+}

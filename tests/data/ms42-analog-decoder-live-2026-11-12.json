@@ -1,0 +1,17 @@
+{
+  "provenance": "Second real single read on COM5 after uploading analog decoder; ignition on reported; engine-off test requested by user. No idle test or INPA comparison performed.",
+  "request": "12050B031F",
+  "echo": true,
+  "response": "1226A0000000000000005B5B545BB0000015DE9013A0787180008000000000000000080800CA",
+  "rx_payload_bytes": 43,
+  "tx_payload_bytes": 5,
+  "decoded_on_esp32": {
+    "frame_valid": true,
+    "rpm": 0,
+    "coolant_raw": 91,
+    "coolant_c": 20.25,
+    "interpretation": "MS42_ADX_reference",
+    "independent_measurement_verified": false
+  },
+  "user_confirmed_this_temperature": false
+}

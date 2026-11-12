@@ -10,7 +10,7 @@ inline uint32_t age(uint32_t now,uint32_t then) { return now-then; }
 enum class Metric : uint8_t { Rpm,Speed,Coolant,Intake,Oil,Ambient,Maf,Load,
   Voltage,Stft1,Ltft1,Stft2,Ltft2,O2_1,O2_2,O2_3,O2_4,
   Lambda1,Lambda2,Lambda3,Lambda4,Count };
-enum class Source : uint8_t { Obd,Can,Sensor };
+enum class Source : uint8_t { Obd,Can,Sensor,Ms42 };
 struct Sample { float value=0; uint32_t at=0; bool valid=false; Source source=Source::Obd; };
 struct Store {
   std::array<Sample,static_cast<size_t>(Metric::Count)> values{};

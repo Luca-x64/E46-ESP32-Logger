@@ -10,3 +10,32 @@ else()
   target_compile_options(car_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_test(NAME car_core COMMAND car_tests)
+
+add_executable(ftdi_tests tests/ftdi_tests.cpp)
+target_compile_features(ftdi_tests PRIVATE cxx_std_17)
+target_include_directories(ftdi_tests PRIVATE include)
+add_test(NAME ftdi_protocol COMMAND ftdi_tests)
+
+add_executable(ftdi_host_tests tests/ftdi_host_tests.cpp)
+target_compile_features(ftdi_host_tests PRIVATE cxx_std_17)
+target_include_directories(ftdi_host_tests PRIVATE tests/usb_mock include)
+add_test(NAME ftdi_host COMMAND ftdi_host_tests)
+
+add_executable(ms42_ds2_tests tests/ms42_ds2_tests.cpp)
+target_compile_features(ms42_ds2_tests PRIVATE cxx_std_17)
+target_include_directories(ms42_ds2_tests PRIVATE include)
+add_test(NAME ms42_ds2 COMMAND ms42_ds2_tests)
+
+add_executable(ms42_analog_tests tests/ms42_analog_tests.cpp)
+target_compile_features(ms42_analog_tests PRIVATE cxx_std_17)
+target_include_directories(ms42_analog_tests PRIVATE include)
+add_test(NAME ms42_analog COMMAND ms42_analog_tests)
+
+add_executable(ms42_decode scripts/ms42_decode.cpp)
+target_compile_features(ms42_decode PRIVATE cxx_std_17)
+target_include_directories(ms42_decode PRIVATE include)
+
+add_executable(ms42_monitor_tests tests/ms42_monitor_tests.cpp)
+target_compile_features(ms42_monitor_tests PRIVATE cxx_std_17)
+target_include_directories(ms42_monitor_tests PRIVATE include lib/CarCore)
+add_test(NAME ms42_monitor COMMAND ms42_monitor_tests)

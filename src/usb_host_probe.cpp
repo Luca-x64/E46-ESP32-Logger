@@ -1,184 +1,61 @@
-// Bench-only USB enumeration probe for Arduino-ESP32 2.0.17 / ESP-IDF 4.4.7.
-// Built only by esp32s3-usb-probe. No vehicle drivers or storage commands.
-#include <Arduino.h>
-#include <usb/usb_host.h>
-#include <freertos/task.h>
-#include <atomic>
-
-namespace {
-usb_host_client_handle_t client = nullptr;
-usb_device_handle_t device = nullptr;
-uint8_t pendingAddress = 0;
-bool deviceGone = false;
-bool ready = false;
-uint32_t connectedCount = 0;
-uint32_t disconnectedCount = 0;
-uint32_t lastStatus = 0;
-uint16_t vendorId = 0, productId = 0;
-std::atomic<int> daemonError{ESP_OK};
-
-void reportError(const char* operation, esp_err_t err) {
-  Serial.printf("USB_ERROR operation=%s code=%d name=%s\n",
-                operation, int(err), esp_err_to_name(err));
+// Standalone modes retain independent diagnostics and never use CarCore.
+#include "usb_host_runtime.h"
+#ifndef USB_PROBE_MS42_DS2
+#define USB_PROBE_MS42_DS2 0
+#endif
+#if USB_PROBE_MS42_DS2 != 0 && USB_PROBE_MS42_DS2 != 1
+#error "USB_PROBE_MS42_DS2 must be 0 or 1"
+#endif
+#if USB_PROBE_MS42_DS2 && USB_PROBE_ENUMERATION_ONLY
+#error "MS42 diagnostics cannot be enabled in enumeration-only mode"
+#endif
+#if USB_PROBE_MS42_DS2
+#include "ms42_probe.h"
+Ms42Probe diagnostic;
+uint32_t diagnosticEpoch=0;
+#endif
+void showMode() {
+#if USB_PROBE_ENUMERATION_ONLY
+ Serial.println("USB_MODE enumeration_only=1 ftdi_vendor_requests=disabled serial_bulk=disabled");
+#elif USB_PROBE_MS42_DS2
+ Serial.println("USB_MODE ms42_ds2=1 automatic_tx=disabled command=READ_MS42+newline");
+#else
+ Serial.println("USB_MODE enumeration_only=0 ftdi_transport=enabled serial_tx=api_only");
+#endif
 }
-
-// Owns library event processing only. The Arduino loop owns client/device state.
-void daemonTask(void*) {
-  for (;;) {
-    uint32_t flags = 0;
-    const esp_err_t err = usb_host_lib_handle_events(pdMS_TO_TICKS(100), &flags);
-    if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
-      daemonError.store(int(err));
-      vTaskDelay(pdMS_TO_TICKS(20));
-    }
-    // The probe keeps its one client registered for its entire lifetime.
-    // On physical removal, device_close() below releases that device.
-  }
-}
-
-// Called from usb_host_client_handle_events(): defer API calls and logging.
-void clientEvent(const usb_host_client_event_msg_t* event, void*) {
-  if (event->event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
-    pendingAddress = event->new_dev.address;
-  } else if (event->event == USB_HOST_CLIENT_EVENT_DEV_GONE &&
-             event->dev_gone.dev_hdl == device) {
-    deviceGone = true;
-  }
-}
-
-void showStatus() {
-  usb_host_lib_info_t info{};
-  const esp_err_t err = usb_host_lib_info(&info);
-  if (err != ESP_OK) {
-    reportError("lib_info", err);
-    return;
-  }
-  Serial.printf("USB_STATUS host=ready devices=%d opened=%s vid=%04X pid=%04X connects=%lu disconnects=%lu\n",
-                info.num_devices, device ? "yes" : "no", unsigned(vendorId),
-                unsigned(productId), (unsigned long)connectedCount,
-                (unsigned long)disconnectedCount);
-}
-
-void openPendingDevice() {
-  const uint8_t address = pendingAddress;
-  pendingAddress = 0;
-  if (device) {
-    Serial.println("USB_NOTICE extra_device_ignored; probe supports one direct device");
-    return;
-  }
-  esp_err_t err = usb_host_device_open(client, address, &device);
-  if (err != ESP_OK) {
-    device = nullptr;
-    reportError("device_open", err);
-    return;
-  }
-  ++connectedCount;
-  const usb_device_desc_t* descriptor = nullptr;
-  err = usb_host_get_device_descriptor(device, &descriptor);
-  if (err != ESP_OK) {
-    reportError("device_descriptor", err);
-    return; // Keep open so DEV_GONE can be handled and close it on removal.
-  }
-  vendorId = descriptor->idVendor;
-  productId = descriptor->idProduct;
-  Serial.printf("USB_CONNECTED address=%u vid=%04X pid=%04X class=%02X\n",
-                unsigned(address), unsigned(vendorId), unsigned(productId),
-                unsigned(descriptor->bDeviceClass));
-
-  usb_device_info_t info{};
-  err = usb_host_device_info(device, &info);
-  if (err == ESP_OK) {
-    Serial.printf("USB_INFO speed=%s configuration=%u ep0_packet=%u\n",
-                  info.speed == USB_SPEED_FULL ? "full-12Mbps" : "low-1.5Mbps",
-                  unsigned(info.bConfigurationValue), unsigned(info.bMaxPacketSize0));
-  } else {
-    reportError("device_info", err);
-  }
-  // These helpers print cached descriptors; no class/vendor requests are sent.
-  usb_print_device_descriptor(descriptor);
-  const usb_config_desc_t* configuration = nullptr;
-  err = usb_host_get_active_config_descriptor(device, &configuration);
-  if (err == ESP_OK) {
-    usb_print_config_descriptor(configuration, nullptr);
-  } else {
-    reportError("config_descriptor", err);
-  }
-  if (vendorId == 0x0403 && productId == 0x6001) {
-    Serial.println("USB_NOTE FT232R_ID_MATCH; FTDI serial transport is not implemented");
-  }
-  Serial.println("USB_NOTE enumeration_only; no disk access or vehicle requests");
-}
-} // namespace
-
 void setup() {
-  Serial.begin(115200); // UART0/QinHeng; CDC-on-boot stays disabled.
-  Serial.printf("USB_PROBE build=%s %s sdk=%s flash=%lu psram=%s total=%lu\n",
-                __DATE__, __TIME__, ESP.getSdkVersion(),
-                (unsigned long)ESP.getFlashChipSize(), psramFound() ? "present" : "absent",
-                (unsigned long)ESP.getPsramSize());
-  Serial.println("USB_PROBE vehicle_interfaces=absent storage_access=none command=u:status");
-
-  usb_host_config_t hostConfig{};
-  hostConfig.skip_phy_setup = false; // Let IDF configure the internal USB PHY.
-  hostConfig.intr_flags = ESP_INTR_FLAG_LEVEL1;
-  esp_err_t err = usb_host_install(&hostConfig);
-  if (err != ESP_OK) {
-    reportError("host_install", err);
-    return;
-  }
-  usb_host_client_config_t clientConfig{};
-  clientConfig.is_synchronous = false;
-  clientConfig.max_num_event_msg = 5;
-  clientConfig.async.client_event_callback = clientEvent;
-  clientConfig.async.callback_arg = nullptr;
-  err = usb_host_client_register(&clientConfig, &client);
-  if (err != ESP_OK) {
-    reportError("client_register", err);
-    return;
-  }
-  if (xTaskCreate(daemonTask, "usb_events", 4096, nullptr, 2, nullptr) != pdPASS) {
-    Serial.println("USB_ERROR operation=create_daemon insufficient_memory; reset required");
-    return;
-  }
-  ready = true;
-  Serial.println("USB_HOST_READY waiting_for_device; VBUS electrical supply is not measured");
+ Serial.begin(115200);
+ Serial.printf("USB_PROBE build=%s %s sdk=%s flash=%lu psram=%s total=%lu\n",__DATE__,__TIME__,ESP.getSdkVersion(),(unsigned long)ESP.getFlashChipSize(),psramFound()?"present":"absent",(unsigned long)ESP.getPsramSize());
+ showMode();
+ UsbHostRuntime::begin(USB_PROBE_MS42_DS2!=0);
 }
-
 void loop() {
-  if (!ready) {
-    if (millis() - lastStatus >= 5000) {
-      Serial.println("USB_STATUS host=failed; see startup errors and reset");
-      lastStatus = millis();
-    }
-    delay(20);
-    return;
-  }
-  const esp_err_t daemonErr = esp_err_t(daemonError.exchange(ESP_OK));
-  if (daemonErr != ESP_OK) reportError("library_events", daemonErr);
-  const esp_err_t err = usb_host_client_handle_events(client, pdMS_TO_TICKS(10));
-  if (err != ESP_OK && err != ESP_ERR_TIMEOUT) reportError("client_events", err);
-
-  if (deviceGone) {
-    const esp_err_t closeErr = usb_host_device_close(client, device);
-    if (closeErr != ESP_OK) {
-      reportError("device_close", closeErr);
-      ready = false; // Preserve the handle; do not silently leak/reopen it.
-      return;
-    }
-    device = nullptr;
-    deviceGone = false;
-    vendorId = productId = 0;
-    ++disconnectedCount;
-    Serial.println("USB_DISCONNECTED");
-  }
-  if (pendingAddress) openPendingDevice();
-  bool requested = false;
-  for (unsigned i = 0; i < 8 && Serial.available(); ++i) {
-    if (Serial.read() == 'u') requested = true;
-  }
-  if (requested || millis() - lastStatus >= 3000) {
-    showStatus();
-    lastStatus = millis();
-  }
-  delay(1);
+ using namespace UsbHostRuntime;
+ poll();
+#if USB_PROBE_MS42_DS2
+ if(diagnosticEpoch!=connectionEpoch){diagnostic.disconnected();diagnosticEpoch=connectionEpoch;}
+#endif
+ if(!healthy()){delay(1);return;}
+#if !USB_PROBE_ENUMERATION_ONLY
+#if USB_PROBE_MS42_DS2
+ diagnostic.poll(ftdi,millis());
+#else
+ for(unsigned i=0;i<512 && ftdi.read()>=0;++i){}
+#endif
+#endif
+ bool requested=false;
+ for(unsigned i=0;i<8 && Serial.available();++i){
+  char c=char(Serial.read());if(c=='u')requested=true;
+#if USB_PROBE_MS42_DS2
+  diagnostic.console(c,ftdi,millis());
+#endif
+ }
+ if(requested || millis()-lastStatus>=3000){
+  showMode();showStatus();
+#if !USB_PROBE_ENUMERATION_ONLY
+  Serial.printf("FTDI_STATUS ready=%s packets=%lu rx=%lu tx=%lu errors=%lu malformed=%lu dropped=%lu modem=%02X line=%02X\n",ftdi.ready()?"yes":"no",(unsigned long)ftdi.stats.packets,(unsigned long)ftdi.stats.bytes,(unsigned long)ftdi.txBytes,(unsigned long)ftdi.stats.lineErrors,(unsigned long)ftdi.stats.malformed,(unsigned long)ftdi.dropped,ftdi.stats.modem,ftdi.stats.line);
+#endif
+  lastStatus=millis();
+ }
+ delay(1);
 }
