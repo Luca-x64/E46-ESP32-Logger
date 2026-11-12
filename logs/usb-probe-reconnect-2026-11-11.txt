@@ -1,0 +1,30 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce3808,len:0x4bc
+load:0x403c9700,len:0xbd8
+load:0x403cc700,len:0x2a0c
+entry 0x403c98d0
+USB_PROBE build=Nov 11 2026 10:08:01 sdk=v4.4.7-dirty flash=16777216 psram=present total=8386279
+USB_PROBE vehicle_interfaces=absent storage_access=none command=u:status
+USB_HOST_READY waiting_for_device; VBUS electrical supply is not measured
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
+USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0

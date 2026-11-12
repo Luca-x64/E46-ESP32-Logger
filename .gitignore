@@ -1,0 +1,35 @@
+# PlatformIO: build, dependencies and locally installed toolchains
+/.pio/
+/.pio-windows/
+/.platformio/
+/.platformio-windows/
+/.tools/
+
+# CMake and compiler output
+/build/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.o
+*.obj
+*.elf
+*.map
+*.bin
+*.hex
+*.exe
+*.pdb
+*.ilk
+
+# Local environments and configuration
+/.venv/
+/venv/
+__pycache__/
+*.pyc
+/include/local_config.h
+
+# Editor and OS files
+/.vscode/
+/.idea/
+.DS_Store
+Thumbs.db

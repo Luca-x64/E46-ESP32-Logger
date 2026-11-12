@@ -1,0 +1,28 @@
+﻿ID istanza:                USB\VID_0781&PID_55A9\0101b48a254be2edaa10ffef0648312f63a05ae212b8dd30e096af639dc428b993b60000000000000000000018a971fdff937600a95581071a2f1b57
+Descrizione dispositivo:         Dispositivo di archiviazione di massa USB
+Nome classe:                 USB
+GUID classe:                 {36fc9e60-c465-11cf-8056-444553540000}
+Nome produttore:          Dispositivo di archiviazione USB compatibile
+Stato:                     Avviato
+Nome driver:                usbstor.inf
+ID istanza:                SWD\WPDBUSENUM\_??_USBSTOR#Disk&Ven__USB&Prod__SanDisk_3.2Gen1&Rev_1.00#0101b48a254be2edaa10ffef0648312f63a05ae212b8dd30e096af639dc428b#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}
+Descrizione dispositivo:         SanDisk 222
+Nome classe:                 WPD
+GUID classe:                 {eec5ad98-8080-425f-922a-dabf3de3f69a}
+Nome produttore:           USB
+Stato:                     Avviato
+Nome driver:                wpdfs.inf
+ID istanza:                STORAGE\Volume\_??_USBSTOR#Disk&Ven__USB&Prod__SanDisk_3.2Gen1&Rev_1.00#0101b48a254be2edaa10ffef0648312f63a05ae212b8dd30e096af639dc428b#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}
+Descrizione dispositivo:         Volume
+Nome classe:                 Volume
+GUID classe:                 {71a27cdd-812a-11d0-bec7-08002be2092f}
+Nome produttore:          Microsoft
+Stato:                     Avviato
+Nome driver:                volume.inf
+ID istanza:                USBSTOR\Disk&Ven__USB&Prod__SanDisk_3.2Gen1&Rev_1.00\0101b48a254be2edaa10ffef0648312f63a05ae212b8dd30e096af639dc428b
+Descrizione dispositivo:          USB  SanDisk 3.2Gen1 USB Device
+Nome classe:                 DiskDrive
+GUID classe:                 {4d36e967-e325-11ce-bfc1-08002be10318}
+Nome produttore:          (unit� disco standard)
+Stato:                     Avviato
+Nome driver:                disk.inf
