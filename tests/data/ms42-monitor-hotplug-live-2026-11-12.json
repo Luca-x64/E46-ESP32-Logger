@@ -1,8 +1,0 @@
-{
-  "log": "ms42-monitor-hotplug-live-2026-11-12.txt",
-  "passive_no_commands": true,
-  "disconnect_observed_at_elapsed_s": null,
-  "reconnected_idle_observed_at_elapsed_s": null,
-  "observation_after_ready_seconds": null,
-  "complete": false
-}

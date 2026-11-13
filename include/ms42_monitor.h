@@ -1,38 +1,11 @@
 #pragma once
 #include "ms42_ds2.h"
 #include "ms42_analog.h"
+#include "ms42_commands.h"
 #include <CarCore.h>
 
 namespace Ms42 {
-constexpr uint32_t monitorIntervalMs=1000, monitorQuietMs=300, monitorStaleMs=3000;
-constexpr uint8_t monitorMaxReads=10;
-enum class MonitorCommand { None, Read, Start, Live, Stop, Status, Next, Previous, Invalid };
-// Whole lines only: a malformed prefix/suffix, long line or CRLF cannot start twice.
-class MonitorCommands {
- char line_[32]{}; size_t used_=0; bool overflow_=false;
-public:
- MonitorCommand feed(char c) {
-  if(c!='\n' && c!='\r') {
-   if(static_cast<unsigned char>(c)<32 || static_cast<unsigned char>(c)>126){overflow_=true;return MonitorCommand::None;}
-   if(used_<sizeof(line_)-1)line_[used_++]=c;else overflow_=true;
-   return MonitorCommand::None;
-  }
-  line_[used_]=0;
-  MonitorCommand out=MonitorCommand::Invalid;
-  if(!overflow_) {
-   if(!used_)out=MonitorCommand::None;
-   else if(!std::strcmp(line_,"READ_MS42"))out=MonitorCommand::Read;
-   else if(!std::strcmp(line_,"START_MS42"))out=MonitorCommand::Start;
-   else if(!std::strcmp(line_,"LIVE_MS42"))out=MonitorCommand::Live;
-   else if(!std::strcmp(line_,"STOP_MS42"))out=MonitorCommand::Stop;
-   else if(!std::strcmp(line_,"STATUS_MS42"))out=MonitorCommand::Status;
-   else if(!std::strcmp(line_,"n"))out=MonitorCommand::Next;
-   else if(!std::strcmp(line_,"p"))out=MonitorCommand::Previous;
-  }
-  reset();return out;
- }
- void reset(){used_=0;overflow_=false;}
-};
+constexpr uint32_t monitorStaleMs=3000;
 
 // Pure controller: USB events are serviced by the caller before poll().
 // poll() never submits TX; schedule() runs AFTER console STOP processing.
@@ -113,27 +86,27 @@ public:
    if(result!=AnalogResult::Ok){fault(analogResultName(result));return;}
    snapshot_=decoded;at_=lastRx_;haveSnapshot_=linkValid_=true;++samples_;++results_;handled_=true;
    if(remaining_)--remaining_;
-   if(!continuous_ && attempts_>=monitorMaxReads){running_=false;state_="limit";}
+   if(!continuous_ && attempts_>=maxBoundedReads){running_=false;state_="limit";}
    else if(!continuous_ && !remaining_){running_=false;state_="stopped";}
    else if(!running_)state_="stopped";
   }
  }
- bool command(MonitorCommand command,uint32_t now) {
-  if(command==MonitorCommand::Stop) {
+ bool command(Command command,uint32_t now) {
+  if(command==Command::Stop) {
    continuous_=false;running_=false;remaining_=0;
-   if(!locked_)state_=waiting()?"stopping":(attempts_>=monitorMaxReads?"limit":"stopped");
+   if(!locked_)state_=waiting()?"stopping":(attempts_>=maxBoundedReads?"limit":"stopped");
    return true;
   }
-  if(command!=MonitorCommand::Start && command!=MonitorCommand::Read && command!=MonitorCommand::Live)return false;
-  if(!ready_ || locked_ || running_ || waiting() || (command!=MonitorCommand::Live && attempts_>=monitorMaxReads) ||
-     (attempts_ && uint32_t(now-lastAttempt_)<monitorIntervalMs) || uint32_t(now-lastRx_)<monitorQuietMs)return false;
-  continuous_=command==MonitorCommand::Live;
-  remaining_=continuous_?0:(command==MonitorCommand::Read?1:uint8_t(monitorMaxReads-attempts_));
+  if(command!=Command::Start && command!=Command::Read && command!=Command::Live)return false;
+  if(!ready_ || locked_ || running_ || waiting() || (command!=Command::Live && attempts_>=maxBoundedReads) ||
+     !requestTimingReady(now,attempts_,lastAttempt_,lastRx_))return false;
+  continuous_=command==Command::Live;
+  remaining_=continuous_?0:(command==Command::Read?1:uint8_t(maxBoundedReads-attempts_));
   running_=true;state_="running";reason_="none";return true;
  }
  template<class Host> void schedule(Host& host,uint32_t now) {
-  if(!running_ || !ready_ || locked_ || waiting() || (!continuous_ && (!remaining_ || attempts_>=monitorMaxReads)))return;
-  if((attempts_ && uint32_t(now-lastAttempt_)<monitorIntervalMs) || uint32_t(now-lastRx_)<monitorQuietMs)return;
+  if(!running_ || !ready_ || locked_ || waiting() || (!continuous_ && (!remaining_ || attempts_>=maxBoundedReads)))return;
+  if(!requestTimingReady(now,attempts_,lastAttempt_,lastRx_))return;
   if(!host.ready()){fault("transport_lost");return;}
   if(attempts_!=UINT32_MAX)++attempts_; // Saturate: never wrap back into the bounded budget.
   lastAttempt_=now;txBefore_=host.txBytes;handled_=false;exchange_.start(now);

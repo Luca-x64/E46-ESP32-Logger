@@ -1,0 +1,141 @@
+MS42_MONITOR state=idle reason=none ready=yes reads=0/10 samples=4 data=disconnected_or_error age_ms=955254
+FTDI_STATUS ready=yes rx=0 tx=0 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=idle reason=none ready=yes reads=0/10 samples=4 data=disconnected_or_error age_ms=956262
+FTDI_STATUS ready=yes rx=0 tx=0 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=idle reason=none ready=yes reads=0/10 samples=4 data=disconnected_or_error age_ms=957270
+FTDI_STATUS ready=yes rx=0 tx=0 errors=0 malformed=0 dropped=0
+
+HOST_CONDITIONS user confirmed unchanged wiring, laptop battery, ignition on, engine off; oil pressure out of scope
+
+HOST_ACTION elapsed_s=3.012 command=START_MS42
+MS42_COMMAND accepted=yes state=running reads=0; no_retry_or_rej
+HOST_ACTION elapsed_s=3.023 command=STOP_MS42
+ected_command_queue
+MS42_COMMAND accepted=yes state=stopping reads=1; no_retry_or_rejected_command_queue
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1631309 echo=yes raw=1226A0000000000000005D5C545BB0000015C49163A0787080008000000000000000080800A1
+MS42_MONITOR state=stopped reason=none ready=yes reads=1/10 samples=5 data=fresh age_ms=475
+MS42_DATA rpm=0 speed_kph=0 coolant_c=21.00 intake_c=21.75 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=43 tx=5 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=stopped reason=none ready=yes reads=1/10 samples=5 data=fresh age_ms=1483
+MS42_DATA rpm=0 speed_kph=0 coolant_c=21.00 intake_c=21.75 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=43 tx=5 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=stopped reason=none ready=yes reads=1/10 samples=5 data=fresh age_ms=2491
+MS42_DATA rpm=0 speed_kph=0 coolant_c=21.00 intake_c=21.75 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=43 tx=5 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=stopped reason=none ready=yes reads=1/10 samples=5 data=stale age_ms=3499
+FTDI_STATUS ready=yes rx=43 tx=5 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=stopped reason=none ready=yes reads=1/10 samples=5 data=stale age_ms=4506
+FTDI_STATUS ready=yes rx=43 tx=5 errors=0 malformed=0 dropped=0
+
+HOST_ACTION elapsed_s=8.051 command=START_MS42
+MS42_COMMAND accepted=yes state=running reads=1; no_retry_or_rejected_command_queue
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1636348 echo=yes raw=1226A0000002000000005E5C545BB0000015C4912BA0787080008000000000000000080800E8
+MS42_MONITOR state=running reason=none ready=yes reads=2/10 samples=6 data=fresh age_ms=475
+MS42_DATA rpm=0 speed_kph=2 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=86 tx=10 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1637340 echo=yes raw=1226A0000002000000005D5C545BB0000015C49119A0787080008000000000000000080800D9
+MS42_MONITOR state=running reason=none ready=yes reads=3/10 samples=7 data=fresh age_ms=491
+MS42_DATA rpm=0 speed_kph=2 coolant_c=21.00 intake_c=21.75 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=129 tx=15 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1638347 echo=yes raw=1226A0000002000000005D5C545BB0000015C49116A0787080008000000000000000080800D6
+MS42_MONITOR state=running reason=none ready=yes reads=4/10 samples=8 data=fresh age_ms=492
+MS42_DATA rpm=0 speed_kph=2 coolant_c=21.00 intake_c=21.75 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=172 tx=20 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1639339 echo=yes raw=1226A0000003000000005E5C545BB0000015C490F2A078708000800000000000000008080031
+MS42_MONITOR state=running reason=none ready=yes reads=5/10 samples=9 data=fresh age_ms=507
+MS42_DATA rpm=0 speed_kph=3 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=215 tx=25 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1640379 echo=yes raw=1226A0000004000000005E5C545BB0000015C490F2A078708000800000000000000008080036
+MS42_MONITOR state=running reason=none ready=yes reads=6/10 samples=10 data=fresh age_ms=475
+MS42_DATA rpm=0 speed_kph=4 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=258 tx=30 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1641387 echo=yes raw=1226A0000005000000005D5C545BB0000015C49116A0787080008000000000000000080800D1
+MS42_MONITOR state=running reason=none ready=yes reads=7/10 samples=11 data=fresh age_ms=475
+MS42_DATA rpm=0 speed_kph=5 coolant_c=21.00 intake_c=21.75 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=301 tx=35 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1642378 echo=yes raw=1226A0000002000000005E5C545BB0000015C49169A0787080008000000000000000080800AA
+MS42_MONITOR state=running reason=none ready=yes reads=8/10 samples=12 data=fresh age_ms=492
+MS42_DATA rpm=0 speed_kph=2 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=344 tx=40 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1643386 echo=yes raw=1226A0000000000000005E5C545BB0000015C49123A0787080008000000000000000080800E2
+MS42_MONITOR state=running reason=none ready=yes reads=9/10 samples=13 data=fresh age_ms=492
+MS42_DATA rpm=0 speed_kph=0 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=387 tx=45 errors=0 malformed=0 dropped=0
+MS42_FRAME status=positive_frame_layout_unverified reason=none at=1644378 echo=yes raw=1226A0000000000000005E5C545BB0000015C490F2A078708000800000000000000008080032
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=fresh age_ms=507
+MS42_DATA rpm=0 speed_kph=0 coolant_
+HOST_ACTION elapsed_s=16.722 command=READ_MS42
+
+HOST_ACTION elapsed_s=16.722 command=START_MS42
+
+HOST_ACTION elapsed_s=16.722 command=STOP_MS42
+
+HOST_ACTION elapsed_s=16.724 command=START_MS42
+c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_COMMAND accepted=no state=limit reads=10; no_retry_or_rejected_command_queue
+MS42_COMMAND accepted=no state=limit reads=10; no_retry_or_rejected_command_queue
+MS42_COMMAND accepted=yes state=limit reads=10; no_retry_or_rejected_command_queue
+MS42_COMMAND accepted=no state=limit reads=10; no_retry_or_rejected_command_queue
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=fresh age_ms=1515
+MS42_DATA rpm=0 speed_kph=0 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=fresh age_ms=2523
+MS42_DATA rpm=0 speed_kph=0 coolant_c=21.00 intake_c=22.50 battery_v=11.420
+MS42_DATA maf_g_s=0.000 stft_b1_pct=0.000 stft_b2_pct=0.000 source=MS42_ADX
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=3531
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=4538
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=5546
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=6554
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=7562
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=8570
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=9577
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=10585
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=11593
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=12601
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=13608
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=14616
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=15624
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=16632
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=17640
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=18647
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=19655
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=20663
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=21671
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=22678
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0
+MS42_MONITOR state=limit reason=none ready=yes reads=10/10 samples=14 data=stale age_ms=23686
+FTDI_STATUS ready=yes rx=430 tx=50 errors=0 malformed=0 dropped=0

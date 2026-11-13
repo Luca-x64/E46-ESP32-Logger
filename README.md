@@ -1,26 +1,40 @@
 # E46-ESP32
 
-Lettura dati della BMW E46 320i del 2000, M52TUB20 / MS42, tramite cavo BMW FT232R e USB Host di un ESP32-S3 N16R8. Output sul PC attraverso la porta COM; display e installazione definitiva sono sviluppi futuri.
+Lettura dati della BMW E46 320i prerestyling del 2000, 2.0 150 CV M52TUB20 / MS42 e Getrag S5D 250G, con ESP32-S3 N16R8 e cavo BMW FT232R su USB Host. Output sul PC via COM, registrazione automatica e marcia stimata da giri/velocità. Riepilogo PC fisso con tutti i dati, quattro pagine configurabili, pulsante solo avanti su GPIO4 e driver del digit 5161BS. Digit, pagine e pulsante provati dall'utente. La prova su strada del 13 novembre ha evidenziato interruzioni della marcia sotto accelerazione: correzione verificata offline, ancora da caricare e collaudare. Un display fisico per le pagine richiederà il proprio renderer.
 
-**Stato al 12 novembre 2026:** trasporto FTDI e letture DS2 riusciti a motore spento. Il decoder corretto è stato verificato anche sulla scheda, confrontando 23 campi con il risultato offline. Integrato un [monitor nel main](docs/MS42_MONITOR.md), con acquisizione esplicita e limitata, timestamp e dati scaduti. Stato del firmware caricato e limiti hardware nel riferimento sotto.
+Il monitor MS42 supporta letture esplicite e modalità continua LIVE. Ultima prova dell'auto: 928 campioni su strada e STOP, il 13 novembre 2026. **Sulla scheda è caricato il monitor MS42 con digit integrato**, aggiornato il 13 novembre: il CMD mostra la marcia trasmessa dall'ESP32, la stessa del display. La stima della build caricata ha mostrato il problema descritto sopra; la nuova build non è ancora stata caricata. Stato del firmware, prove e limiti sono in [Stato e verifiche](docs/STATO_E_VERIFICHE.md).
 
-## Dove leggere
+## Da dove partire
 
 | Documento | Contenuto |
 |---|---|
-| [Stato ed evidenze](docs/STATO_E_VERIFICHE.md) | Stato corrente, prove effettuate e limiti: riferimento unico |
-| [Guida utente](docs/GUIDA_UTENTE.md) | Modalità, compilazione, console e test |
-| [Roadmap](ROADMAP.md) | Prossimi passi e requisiti futuri |
-| [Handoff](docs/LLM_HANDOFF.md) | Ripresa del lavoro senza rileggere lo storico |
-| [Monitor MS42](docs/MS42_MONITOR.md) | Integrazione nel main, acquisizione e dati |
-| [Backend FTDI](docs/FTDI_BACKEND.md) | Contratto del trasporto USB |
-| [Probe MS42](docs/MS42_DS2_PROBE.md), [decoder](docs/MS42_ANALOG_DECODING.md) | Protocollo e interpretazione dei campi |
-| [Dieci letture estese](docs/MS42_EXTENDED_READINGS.md) | Rapporto della prova e risultati corretti |
-| [Architettura](docs/ARCHITETTURA.md), [riferimento PID](quick_read_TLDR.md) | Nucleo e percorso ISO 9141/GPIO del main predefinito |
-| [Appunti hardware](docs/APPUNTI_HARDWARE.md), [prove USB](docs/PROVA_USB_OTG.md) | Identificazione, misure riferite e cronologia USB |
+| [Guida utente](docs/GUIDA_UTENTE.md) | Build, console, monitor PC e test offline |
+| [Stato e prossimi passi](docs/STATO_E_VERIFICHE.md) | Firmware caricato, evidenze, limiti e roadmap |
+| [Hardware e dati vettura](docs/APPUNTI_HARDWARE.md) | Scheda, collegamenti, ruote e rapporti; riferimento corrente 225/45 R17 |
+| [Architettura](docs/ARCHITETTURA.md) | Componenti, configurazione e percorso ISO 9141/GPIO |
+| [FTDI](docs/FTDI_BACKEND.md) | Trasporto USB e riconnessione |
+| [DS2](docs/MS42_DS2_PROBE.md) · [Decoder](docs/MS42_ANALOG_DECODING.md) · [Monitor](docs/MS42_MONITOR.md) | Contratti dei tre livelli MS42 |
 
-## Regola documentale
+## Test offline
 
-Aggiornare le sezioni esistenti quando cambia lo stato, senza premettere nuovi resoconti contraddittori. Lo stato corrente vive in un solo documento; guide e specifiche descrivono uso e contratti. Log e fixture conservano le prove originali; i rapporti datati spiegano le correzioni senza alterarle.
+Su Windows con Visual Studio C++ Build Tools, componente CMake e Python 3:
 
-Il [backup precedente alla sintesi](archivio/README.md) conserva integralmente i documenti riscritti. Le istruzioni precedenti restano revocate come indicato in [AGENTS.md](AGENTS.md).
+```powershell
+.\scripts\test-msvc.cmd
+```
+
+Un solo comando compila sette suite C++, il decoder CLI ed esegue anche i test Python. Non apre COM e non interroga l'auto. Comandi CMake multipiattaforma nella [guida](docs/GUIDA_UTENTE.md#test-e-decodifica-senza-auto).
+
+Pagine, ordine, layout e cablaggio sono in [config/display.json](config/display.json). [Uso e anteprime](docs/GUIDA_UTENTE.md#pagine-configurabili-e-pulsante) · [collegamento pulsante e 5161BS](docs/APPUNTI_HARDWARE.md#pulsante-e-digit-5161bs).
+
+## Organizzazione
+
+- `src/`, `include/`, `lib/`: firmware e logica condivisa.
+- `scripts/`: build, test e strumenti PC.
+- `tests/`: test automatici, mock USB e fixture minime riproducibili.
+- `docs/evidenze/`: catture e validazioni hardware storiche in JSON.
+- `logs/realtime/`: registrazione automatica del monitor PC, una cartella per sessione; catture locali escluse da Git.
+- `logs/reference/`: sei log storici rappresentativi; i rapporti hardware restano in `docs/evidenze/`.
+- `Photo/`: tutte le immagini del progetto, con nomi descrittivi; include [ruote e rapporti](Photo/e46-rapporti-cambio-differenziale-ruote-16-17.jpg), foto della scheda e schemi.
+
+Aggiornare lo stato in un solo documento e collegarlo dalle specifiche. Le prove software non sostituiscono quelle hardware. Archivio, backup e trascrizione della vecchia chat sono stati rimossi su richiesta; non crearne nuove copie nella repo.

@@ -11,7 +11,7 @@
 #define CAR_K_RX -1
 #define CAR_K_TX -1
 #define CAR_IBUS_RX -1
-#define CAR_BUTTON -1
+// Button and digit wiring now live in config/display.json.
 #define CAR_ENABLE_CAN false
 #define CAR_ENABLE_KLINE false
 #define CAR_ENABLE_IBUS false

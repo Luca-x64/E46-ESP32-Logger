@@ -1,0 +1,13 @@
+DIGIT_DEMO symbol=5 config=71d2ba5fb205 mask=6D a=13:LOW b=14:HIGH c=10:LOW d=9:LOW e=3:HIGH f=12:LOW g=11:LOW
+DIGIT_DEMO symbol=6 config=71d2ba5fb205 mask=7D a=13:LOW b=14:HIGH c=10:LOW d=9:LOW e=3:LOW f=12:LOW g=11:LOW
+DIGIT_DEMO symbol=7 config=71d2ba5fb205 mask=07 a=13:LOW b=14:LOW c=10:LOW d=9:HIGH e=3:HIGH f=12:HIGH g=11:HIGH
+DIGIT_DEMO symbol=8 config=71d2ba5fb205 mask=7F a=13:LOW b=14:LOW c=10:LOW d=9:LOW e=3:LOW f=12:LOW g=11:LOW
+DIGIT_DEMO symbol=9 config=71d2ba5fb205 mask=6F a=13:LOW b=14:LOW c=10:LOW d=9:LOW e=3:HIGH f=12:LOW g=11:LOW
+DIGIT_DEMO symbol=- config=71d2ba5fb205 mask=40 a=13:HIGH b=14:HIGH c=10:HIGH d=9:HIGH e=3:HIGH f=12:HIGH g=11:LOW
+DIGIT_DEMO symbol=0 config=71d2ba5fb205 mask=3F a=13:LOW b=14:LOW c=10:LOW d=9:LOW e=3:LOW f=12:LOW g=11:HIGH
+DIGIT_DEMO symbol=1 config=71d2ba5fb205 mask=06 a=13:HIGH b=14:LOW c=10:LOW d=9:HIGH e=3:HIGH f=12:HIGH g=11:HIGH
+DIGIT_DEMO symbol=2 config=71d2ba5fb205 mask=5B a=13:LOW b=14:LOW c=10:HIGH d=9:LOW e=3:LOW f=12:HIGH g=11:LOW
+DIGIT_DEMO symbol=3 config=71d2ba5fb205 mask=4F a=13:LOW b=14:LOW c=10:LOW d=9:LOW e=3:HIGH f=12:HIGH g=11:LOW
+DIGIT_DEMO symbol=4 config=71d2ba5fb205 mask=66 a=13:HIGH b=14:LOW c=10:LOW d=9:HIGH e=3:HIGH f=12:LOW g=11:LOW
+DIGIT_DEMO symbol=5 config=71d2ba5fb205 mask=6D a=13:LOW b=14:HIGH c=10:LOW d=9:LOW e=3:HIGH f=12:LOW g=11:LOW
+DIGIT_DEMO symbol=6 config=71d2ba5fb205 mask=7D a=13:LOW b=14:HIGH c=10:LOW d=9:LOW e=3:LOW f=12:LOW g=11:LOW

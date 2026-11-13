@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "port": "COM5",
+  "session": "logs\\realtime\\20261113T200109.246472Z-614e90",
+  "config": "74943ac9d8d5",
+  "button_gpio": 4,
+  "page_transitions": [
+    "temperature"
+  ],
+  "commands_sent": [],
+  "physical_button_confirmation": "pending",
+  "last_status": {
+    "state": "disconnected",
+    "reason": "none",
+    "ready": "no",
+    "reads": "0",
+    "samples": "0",
+    "data": "unavailable",
+    "age_ms": "0",
+    "mode": "bounded",
+    "gear": "0"
+  },
+  "last_transport": {
+    "ready": "no",
+    "rx": "0",
+    "tx": "0",
+    "errors": "0",
+    "malformed": "0",
+    "dropped": "0"
+  },
+  "firmware_sha256": "b9c9ca4c268fe8ee23f96f75282c0fd71b642412e7be5068bb518b9c2e97ffb0",
+  "host_tests": "8 CTest suites passed, 42 Python tests, 144 display C++ checks",
+  "overview_fields": 25,
+  "monitor_left_open": true
+}

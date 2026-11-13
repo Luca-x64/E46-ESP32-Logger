@@ -25,11 +25,11 @@ inline AnalogResult decodeAnalog(const uint8_t* frame,size_t n,AnalogSnapshot& o
  // 3 header bytes, 34 data bytes, 1 checksum byte. Echo is already removed.
  // ADX window starts after 5 echo bytes + 3 response header bytes.
  // RPM offset 0, 16 bit MSB first; coolant offset 8, unsigned byte.
- out.rpm=uint16_t((uint16_t(frame[3])<<8)|frame[4]);
- out.coolantRaw=frame[11];
- out.coolantC=0.75f*out.coolantRaw-48.0f;
  const uint8_t* d=frame+3;
  const auto readBigEndian16=[d](size_t offset){return uint16_t((uint16_t(d[offset])<<8)|d[offset+1]);};
+ out.rpm=readBigEndian16(0);
+ out.coolantRaw=d[8];
+ out.coolantC=0.75f*out.coolantRaw-48.0f;
  out.speedKph=d[2];out.pedalPercent=d[3]*100.0f/256;out.throttlePercent=d[4]*100.0f/256;
  out.mafKgH=0.25f*readBigEndian16(5);out.intakeC=0.75f*d[7]-48;
  out.oilCandidateC=0.796078431f*d[9]-48;out.radiatorCandidateC=0.75f*d[10]-48;

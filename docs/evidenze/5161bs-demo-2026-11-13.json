@@ -1,0 +1,30 @@
+{
+  "port": "COM5",
+  "config": "71d2ba5fb205",
+  "samples": 13,
+  "sequence": [
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "-",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+  ],
+  "all_symbols": true,
+  "ordered": true,
+  "errors": 0,
+  "firmware_sha256": "113fe99402eec7fade2e1aa7a60129affec9121c84a8e8e8bdee599cdc68e9e0",
+  "efuse_read_register": "0x60007038",
+  "efuse_read_value": "0x00000000",
+  "strap_jtag_sel": 0,
+  "physical_visual_confirmation": "user confirmed all digits 0-9 and dash correct, no missing segments",
+  "vehicle_io": "absent in demo firmware",
+  "wiring_confirmation": "user confirmed seven 330 ohm resistors and common pins 3/8 at 3.3 V"
+}

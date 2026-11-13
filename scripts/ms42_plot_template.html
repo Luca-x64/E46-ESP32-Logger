@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMW E46 · Analisi log MS42</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#17283c;font:15px system-ui,sans-serif}header{padding:30px 32px 20px;background:#14273d;color:#fff}h1{margin:5px 0;font-size:29px}h2{font-size:16px;margin:0 0 14px}.eyebrow{font-size:12px;letter-spacing:2px;color:#8fd6e8}header p{margin:8px 0;color:#d0dbe8}main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;padding:24px;max-width:1800px;margin:auto}aside{background:white;padding:20px;border-radius:10px;align-self:start}button{padding:9px 13px;border:1px solid #b4c2d2;border-radius:6px;background:white;color:#17283c;font:inherit;cursor:pointer}button:hover{background:#e8f2fa}button:focus-visible,input:focus-visible{outline:3px solid #0082b0;outline-offset:2px}.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}label.choice{display:block;padding:7px 0;font-size:14px}input[type=checkbox]{accent-color:#006f9e;margin-right:9px}fieldset{border:0;padding:10px 0;margin:0;border-top:1px solid #e4e9ee}legend{font-weight:600;padding-top:15px;font-size:13px}small,.muted{color:#516276}.note{font-size:13px;line-height:1.5}.toolbar{background:white;border-radius:10px;padding:18px;margin-bottom:16px}.ranges{display:flex;gap:20px;flex-wrap:wrap}.ranges label{flex:1;min-width:180px}input[type=range]{width:100%;accent-color:#007eab}.summary{display:flex;gap:30px;flex-wrap:wrap;margin:20px 0 4px}.summary strong{display:block;font-size:23px}.summary span{font-size:13px;color:#ceddea}#plot{display:block;width:100%;height:auto;background:#fff;border-radius:8px}#plot text{font-family:system-ui,sans-serif}#hover{position:fixed;pointer-events:none;display:none;background:#14273d;color:#fff;padding:10px 14px;border-radius:7px;z-index:10;max-width:340px;font-size:13px;box-shadow:0 4px 20px #0003}#empty{padding:50px;text-align:center;background:white}footer{font-size:12px;overflow-wrap:anywhere;padding:18px 0;color:#516276}#table-wrap{overflow:auto;margin-top:18px}table{width:100%;border-collapse:collapse;background:white;font-size:13px}th,td{text-align:right;padding:10px;border-bottom:1px solid #e4e9ee}th:first-child,td:first-child{text-align:left}@media(max-width:800px){main{grid-template-columns:1fr;padding:12px}aside{max-height:330px;overflow:auto}header{padding:22px}h1{font-size:24px}}
+</style></head><body>
+<header><div class="eyebrow">BMW E46 / MS42 / LOG REGISTRATO</div><h1>Il viaggio, misura per misura.</h1><p id="session"></p><div class="summary" id="summary"></div></header>
+<main><aside><h2>Dati da visualizzare</h2><div class="buttons"><button id="all">Tutti</button><button id="none">Nessuno</button><button id="default">Principali</button></div><div id="choices"></div><p class="note">Olio e radiatore: campi candidati non validati. Marcia: stima salvata dal registratore PC, non lettura del cambio. Dati mancanti e interruzioni restano vuoti.</p></aside>
+<section><div class="toolbar"><div class="buttons"><button id="reset">Intervallo completo</button><button id="svg-download">Salva SVG</button><button id="png-download">Salva PNG</button><button id="json-download">Esporta timeline JSON</button></div><div class="ranges"><label>Da <output id="from-label"></output><input id="from" type="range" min="0" step="1" value="0" aria-label="Inizio intervallo"></label><label>A <output id="to-label"></output><input id="to" type="range" min="0" step="1" aria-label="Fine intervallo"></label></div><p class="note" id="range-info"></p><small>Stessa scala temporale in tutti i pannelli; asse verticale e unità propri. Passa sul grafico per leggere il campione. Statistiche ed esportazione JSON seguono le serie e l’intervallo selezionati: un elemento JSON per ogni grafico attivo.</small></div>
+<div id="empty" hidden>Seleziona almeno una misura a sinistra.</div><svg id="plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Serie temporali delle misure MS42 selezionate"></svg><div id="table-wrap"><table><thead><tr><th>Misura</th><th>Minimo</th><th>Media campioni</th><th>Massimo</th><th>Campioni</th></tr></thead><tbody id="stats"></tbody></table></div><footer id="provenance"></footer></section></main><div id="hover"></div>
+<script id="data" type="application/json">__DATA_JSON__</script>
+<script>
+'use strict';
+const D=JSON.parse(document.getElementById('data').textContent), $=id=>document.getElementById(id);
+const colors=['#007da8','#d54a22','#7554b1','#138563'], fields=Object.fromEntries(D.fields.map(f=>[f.key,f]));
+const defaults=['rpm','speed_kph','gear_estimated','coolant_c','intake_c','oil_candidate_c','stft_b1_pct','stft_b2_pct'];
+let selected=new Set(defaults), panels=[], currentRows=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,f)=>v==null?'—':v.toLocaleString('it-IT',{maximumFractionDigits:f.decimals});
+const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const local=u=>new Date(u).toLocaleString('it-IT',{timeZone:'Europe/Rome'});
+const label=f=>f.label+(f.note?' · '+f.note:'');
+$('session').textContent=local(D.samples[0].utc)+' — '+local(D.samples.at(-1).utc)+' · ora italiana';
+$('summary').innerHTML=`<div><strong>${D.samples.length}</strong><span>campioni registrati</span></div><div><strong>${clock(D.samples.at(-1).t)}</strong><span>durata dei dati · min:s</span></div><div><strong>${D.fields.length}</strong><span>misure selezionabili</span></div>`;
+$('provenance').textContent=`Sessione: ${D.session} · Sorgente: samples.csv · SHA256: ${D.sha256}. Tempi di ricezione PC, zero al primo campione. Snapshot offline; nessun aggiornamento live.`;
+$('choices').innerHTML=D.groups.map(([name,keys])=>`<fieldset><legend>${esc(name)}</legend>${keys.map(key=>`<label class="choice"><input type="checkbox" value="${key}" ${selected.has(key)?'checked':''}>${esc(label(fields[key]))}${fields[key].unit?' ['+esc(fields[key].unit)+']':''}</label>`).join('')}</fieldset>`).join('');
+$('from').max=$('to').max=D.samples.length-1;$('to').value=D.samples.length-1;
+function text(x,y,value,size=12,fill='#516276',extra=''){return `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" fill="${fill}" ${extra}>${esc(value)}</text>`;}
+function redraw(){
+ $('hover').style.display='none';
+ const a=+$('from').value,b=+$('to').value;currentRows=D.samples.slice(a,b+1);
+ const start=currentRows[0].t,end=currentRows.at(-1).t,span=end-start||1;
+ $('from-label').textContent=clock(start);$('to-label').textContent=clock(end);
+ $('range-info').textContent=`${currentRows.length} campioni · ${local(currentRows[0].utc)} → ${local(currentRows.at(-1).utc)}`;
+ panels=D.groups.map(([name,keys])=>({name,keys:keys.filter(k=>selected.has(k))})).filter(p=>p.keys.length);
+ $('empty').hidden=!!panels.length;$('plot').style.display=panels.length?'block':'none';
+ const W=1100,H=panels.length*245+92,left=85,right=1060;
+ let svg=`<title>MS42 · ${esc(D.session)}</title><desc>Misure selezionate, ${clock(start)}–${clock(end)} dal primo campione; vuoti per dati mancanti.</desc><rect width="${W}" height="${H}" fill="white"/>`;
+ svg+=text(24,28,'BMW E46 · MS42 · '+D.session,17,'#17283c');
+ svg+=text(24,50,local(currentRows[0].utc)+' → '+local(currentRows.at(-1).utc)+' · ricezione PC · ora italiana',12);
+ panels.forEach((p,pi)=>{
+  const base=72+pi*245,top=base+57,bottom=base+192;
+  const values=currentRows.flatMap(r=>p.keys.map(k=>r.values[k])).filter(v=>v!==null);
+  let lo=values.length?Math.min(...values):0,hi=values.length?Math.max(...values):1;
+  const pad=(hi-lo||Math.abs(hi)*.1||1)*.09;lo-=pad;hi+=pad;
+  if(p.keys[0]==='gear_estimated'){lo=.5;hi=5.5;}
+  const x=t=>left+(t-start)/span*(right-left),y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+  svg+=text(24,base+15,p.name+(fields[p.keys[0]].unit?' ['+fields[p.keys[0]].unit+']':''),16,'#17283c');
+  p.keys.forEach((k,j)=>{svg+=text(24+j*265,base+37,label(fields[k]),11,colors[j]);});
+  for(let i=0;i<=4;i++){let v=lo+(hi-lo)*i/4,yy=y(v);svg+=`<line x1="${left}" x2="${right}" y1="${yy}" y2="${yy}" stroke="#e4e9ee"/>`+text(left-12,yy+4,v.toLocaleString('it-IT',{maximumFractionDigits:2}),12,'#516276','text-anchor="end"');}
+  for(let i=0;i<=6;i++){let t=start+span*i/6;svg+=text(x(t),bottom+22,clock(t),12,'#516276','text-anchor="middle"');}
+  svg+=text(right,bottom+42,'Tempo dal primo campione [min:s]',11,'#516276','text-anchor="end"');
+  p.keys.forEach((k,j)=>{
+   let path='',prev=null;
+   currentRows.forEach(r=>{const v=r.values[k];if(v===null){prev=null;return;}
+    const xx=x(r.t).toFixed(2),yy=y(v).toFixed(2);
+    const continuous=prev && r.epoch===prev.epoch && r.device>prev.device && r.t-prev.t<=3;
+    path+=continuous?(k==='gear_estimated'?`H${xx}V${yy}`:`L${xx},${yy}`):`M${xx},${yy}`;
+    svg+=`<circle cx="${xx}" cy="${yy}" r="1.5" fill="${colors[j]}"/>`;prev=r;
+   });
+   svg+=`<path d="${path}" fill="none" stroke="${colors[j]}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  });
+  if(!values.length)svg+=text(400,top+65,'Nessun valore disponibile in questo intervallo',15);
+  svg+=`<rect class="hit" data-panel="${pi}" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="transparent"/>`;
+ });
+ $('plot').setAttribute('viewBox',`0 0 ${W} ${H}`);$('plot').innerHTML=svg;
+ $('stats').innerHTML=D.fields.filter(f=>selected.has(f.key)).map(f=>{const v=currentRows.map(r=>r.values[f.key]).filter(v=>v!==null),u=f.unit?' '+f.unit:'';return `<tr><td>${esc(label(f))}</td><td>${v.length?fmt(Math.min(...v),f)+u:'—'}</td><td>${v.length?fmt(v.reduce((a,b)=>a+b,0)/v.length,{...f,decimals:2})+u:'—'}</td><td>${v.length?fmt(Math.max(...v),f)+u:'—'}</td><td>${v.length}</td></tr>`;}).join('');
+ $('svg-download').disabled=$('png-download').disabled=$('json-download').disabled=!panels.length;
+}
+$('choices').addEventListener('change',e=>{if(e.target.checked)selected.add(e.target.value);else selected.delete(e.target.value);redraw();});
+function choose(keys){selected=new Set(keys);document.querySelectorAll('#choices input').forEach(e=>e.checked=selected.has(e.value));redraw();}
+$('all').onclick=()=>choose(D.fields.map(f=>f.key));$('none').onclick=()=>choose([]);$('default').onclick=()=>choose(defaults);
+$('from').oninput=()=>{if(+$('from').value>+$('to').value)$('to').value=$('from').value;redraw();};
+$('to').oninput=()=>{if(+$('to').value<+$('from').value)$('from').value=$('to').value;redraw();};
+$('reset').onclick=()=>{$('from').value=0;$('to').value=D.samples.length-1;redraw();};
+$('plot').onpointermove=e=>{
+ const hit=e.target.closest('.hit');if(!hit){$('hover').style.display='none';return;}
+ const point=new DOMPoint(e.clientX,e.clientY).matrixTransform($('plot').getScreenCTM().inverse());
+ const t=currentRows[0].t+(point.x-85)/975*(currentRows.at(-1).t-currentRows[0].t);
+ const r=currentRows.reduce((best,r)=>Math.abs(r.t-t)<Math.abs(best.t-t)?r:best,currentRows[0]);
+ $('hover').innerHTML=`<b>${esc(local(r.utc))} · ${clock(r.t)}</b><br>`+panels[+hit.dataset.panel].keys.map(k=>`${esc(label(fields[k]))}: <b>${fmt(r.values[k],fields[k])} ${esc(fields[k].unit)}</b>`).join('<br>');
+ $('hover').style.display='block';const box=$('hover').getBoundingClientRect();$('hover').style.left=Math.max(8,Math.min(e.clientX+15,innerWidth-box.width-8))+'px';$('hover').style.top=Math.max(8,Math.min(e.clientY+15,innerHeight-box.height-8))+'px';
+};$('plot').onpointerleave=()=>{$('hover').style.display='none';};
+function svgBlob(){const copy=$('plot').cloneNode(true);copy.querySelectorAll('.hit').forEach(e=>e.remove());copy.setAttribute('width',1100);copy.setAttribute('height',panels.length*245+92);return new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'});}
+function download(blob,ext,suffix=''){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ms42-'+D.session+suffix+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function timelineJson(){
+ return {
+  schema:1,
+  session:D.session,
+  source_sha256:D.sha256,
+  time_basis:'PC receipt; time_s is seconds since the first sample of the original log',
+  range:{from_utc:currentRows[0].utc,to_utc:currentRows.at(-1).utc,from_s:currentRows[0].t,to_s:currentRows.at(-1).t,samples:currentRows.length},
+  graphs:panels.map(p=>({
+   title:p.name,
+   series:p.keys.map(k=>({...fields[k]})),
+   timeline:currentRows.map((r,i)=>({
+    received_utc:r.utc,
+    time_s:r.t,
+    connection_epoch:r.epoch,
+    device_at_ms:r.device,
+    // Preserve the line breaks visible in the chart, separately for each series.
+    connected_to_previous:Object.fromEntries(p.keys.map(k=>{
+     const prev=currentRows[i-1];
+     return [k,!!prev && r.values[k]!==null && prev.values[k]!==null && r.epoch===prev.epoch && r.device>prev.device && r.t-prev.t<=3];
+    })),
+    values:Object.fromEntries(p.keys.map(k=>[k,r.values[k]]))
+   }))
+  }))
+ };
+}
+$('json-download').onclick=()=>{
+ if(!panels.length)return;
+ const blob=new Blob([JSON.stringify(timelineJson(),null,2)+'\n'],{type:'application/json;charset=utf-8'});
+ download(blob,'json',`-timeline-${$('from').value}-${$('to').value}`);
+};
+$('svg-download').onclick=()=>download(svgBlob(),'svg');
+$('png-download').onclick=()=>{const blob=svgBlob(),url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=1100;canvas.height=panels.length*245+92;canvas.getContext('2d').drawImage(img,0,0);canvas.toBlob(b=>{if(b)download(b,'png');},'image/png');URL.revokeObjectURL(url);};img.onerror=()=>{URL.revokeObjectURL(url);alert('Esportazione PNG non riuscita. Usa Salva SVG.');};img.src=url;};
+redraw();
+</script></body></html>

@@ -1,0 +1,195 @@
+USB_CONNECTED address=1 vid=0403 pid=6001 class=00
+FTDI_CONFIGURING interface=0 in=81 out=02 baud=9600 format=8E1
+MS42_MONITOR state=idle reason=none ready=yes reads=0 samples=0 data=unavailable age_ms=0 mode=bounded
+MS42_MONITOR state=idle reason=none ready=yes reads=0 samples=0 data=unavailable age_ms=0 mode=bounded
+MS42_MONITOR state=idle reason=none ready=yes reads=0 samples=0 data=unavailable age_ms=0 mode=bounded
+MS42_COMMAND accepted=yes state=running reads=0; no_retry_or_rejected_command_queue
+MS42_MONITOR state=running reason=none ready=yes reads=1 samples=1 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=753 speed_kph=0 coolant_c=58.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=4.823 stft_b2_pct=6.540 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=2 samples=2 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=756 speed_kph=0 coolant_c=58.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=3.336 stft_b2_pct=5.153 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=3 samples=3 data=fresh age_ms=700 mode=live
+MS42_DATA rpm=747 speed_kph=0 coolant_c=58.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.472 stft_b1_pct=4.333 stft_b2_pct=4.237 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=4 samples=4 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=756 speed_kph=0 coolant_c=58.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=5.176 stft_b2_pct=5.602 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=5 samples=5 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=757 speed_kph=0 coolant_c=58.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=3.047 stft_b2_pct=6.554 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=6 samples=6 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=58.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=4.430 stft_b2_pct=4.709 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=7 samples=7 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=3.555 stft_b2_pct=5.725 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=8 samples=8 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=751 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=4.004 stft_b2_pct=4.594 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=9 samples=9 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=746 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=4.919 stft_b2_pct=5.025 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=10 samples=10 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=756 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=3.349 stft_b2_pct=5.977 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=11 samples=11 data=fresh age_ms=668 mode=live
+MS42_DATA rpm=753 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=2.434 stft_b2_pct=4.572 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=12 samples=12 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=751 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.542 stft_b2_pct=4.526 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=13 samples=13 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.472 stft_b1_pct=4.457 stft_b2_pct=5.441 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=14 samples=14 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=758 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=5.373 stft_b2_pct=4.842 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=15 samples=15 data=fresh age_ms=668 mode=live
+MS42_DATA rpm=746 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.745 stft_b2_pct=5.382 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=16 samples=16 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=749 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=5.661 stft_b2_pct=6.297 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=17 samples=17 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=59.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.256 stft_b2_pct=7.213 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=18 samples=18 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=5.144 stft_b2_pct=5.789 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=19 samples=19 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=6.059 stft_b2_pct=6.512 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=20 samples=20 data=fresh age_ms=668 mode=live
+MS42_DATA rpm=751 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.617 stft_b2_pct=7.465 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=21 samples=21 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=748 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=5.249 stft_b2_pct=5.675 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=22 samples=22 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=6.110 stft_b2_pct=7.149 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=23 samples=23 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.862 stft_b2_pct=5.414 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=24 samples=24 data=fresh age_ms=700 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=5.336 stft_b2_pct=6.412 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=25 samples=25 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.638 stft_b2_pct=5.867 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=26 samples=26 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=757 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.892 stft_b2_pct=4.951 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=27 samples=27 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.377 stft_b2_pct=6.151 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=28 samples=28 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=750 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.887 stft_b2_pct=4.361 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=29 samples=29 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=747 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.555 stft_b2_pct=6.000 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=30 samples=30 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=60.00 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.370 stft_b2_pct=6.915 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=31 samples=31 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=5.322 stft_b2_pct=4.869 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=32 samples=32 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=753 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.329 stft_b2_pct=6.325 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=33 samples=33 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=760 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.528 stft_b2_pct=4.553 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=34 samples=34 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=753 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.610 stft_b2_pct=5.716 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=35 samples=35 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=757 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.526 stft_b2_pct=4.311 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=36 samples=36 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=758 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.322 stft_b2_pct=5.858 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=37 samples=37 data=fresh age_ms=668 mode=live
+MS42_DATA rpm=751 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.514 stft_b2_pct=6.673 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=38 samples=38 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=4.430 stft_b2_pct=4.416 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=39 samples=39 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=749 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=2.731 stft_b2_pct=5.377 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=40 samples=40 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=60.75 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.656 stft_b2_pct=4.082 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=41 samples=41 data=fresh age_ms=668 mode=live
+MS42_DATA rpm=753 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.130 stft_b2_pct=5.098 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=42 samples=42 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.120 stft_b2_pct=3.802 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=43 samples=43 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=757 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=2.173 stft_b2_pct=4.617 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=44 samples=44 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=753 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.171 stft_b2_pct=3.432 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=45 samples=45 data=fresh age_ms=700 mode=live
+MS42_DATA rpm=750 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.403 stft_b1_pct=2.040 stft_b2_pct=4.265 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=46 samples=46 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.403 stft_b1_pct=3.001 stft_b2_pct=5.217 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=47 samples=47 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=3.917 stft_b2_pct=4.581 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=48 samples=48 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=752 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=4.832 stft_b2_pct=5.322 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=49 samples=49 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.333 stft_b1_pct=5.748 stft_b2_pct=6.238 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=50 samples=50 data=fresh age_ms=700 mode=live
+MS42_DATA rpm=759 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.333 stft_b1_pct=3.592 stft_b2_pct=4.594 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=51 samples=51 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=755 speed_kph=0 coolant_c=61.50 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.333 stft_b1_pct=4.736 stft_b2_pct=5.849 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=52 samples=52 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=749 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=4.155 stft_b2_pct=6.764 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=53 samples=53 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=754 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=4.787 stft_b2_pct=4.810 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=54 samples=54 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=751 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=5.666 stft_b2_pct=5.258 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=55 samples=55 data=fresh age_ms=699 mode=live
+MS42_DATA rpm=751 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=4.471 stft_b2_pct=6.174 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=56 samples=56 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=756 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.333 stft_b1_pct=3.963 stft_b2_pct=4.787 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=57 samples=57 data=fresh age_ms=667 mode=live
+MS42_DATA rpm=750 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.264 stft_b1_pct=4.375 stft_b2_pct=5.931 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=58 samples=58 data=fresh age_ms=684 mode=live
+MS42_DATA rpm=750 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.264 stft_b1_pct=5.290 stft_b2_pct=6.847 source=MS42_ADX
+MS42_MONITOR state=running reason=none ready=yes reads=59 samples=59 data=fresh age_ms=683 mode=live
+MS42_DATA rpm=747 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.765
+MS42_DATA maf_g_s=3.264 stft_b1_pct=6.206 stft_b2_pct=6.137 source=MS42_ADX
+MS42_COMMAND accepted=yes state=limit reads=60; no_retry_or_rejected_command_queue
+MS42_MONITOR state=limit reason=none ready=yes reads=60 samples=60 data=fresh age_ms=699 mode=bounded
+MS42_DATA rpm=755 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.264 stft_b1_pct=4.782 stft_b2_pct=6.421 source=MS42_ADX
+MS42_MONITOR state=limit reason=none ready=yes reads=60 samples=60 data=fresh age_ms=1707 mode=bounded
+MS42_DATA rpm=755 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.264 stft_b1_pct=4.782 stft_b2_pct=6.421 source=MS42_ADX
+MS42_MONITOR state=limit reason=none ready=yes reads=60 samples=60 data=fresh age_ms=2715 mode=bounded
+MS42_DATA rpm=755 speed_kph=0 coolant_c=62.25 intake_c=25.50 battery_v=13.663
+MS42_DATA maf_g_s=3.264 stft_b1_pct=4.782 stft_b2_pct=6.421 source=MS42_ADX
+MS42_MONITOR state=limit reason=none ready=yes reads=60 samples=60 data=stale age_ms=3722 mode=bounded
+MS42_MONITOR state=limit reason=none ready=yes reads=60 samples=60 data=stale age_ms=4730 mode=bounded

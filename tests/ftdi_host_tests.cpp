@@ -72,12 +72,19 @@ int main(){
  auto command=[&](const char* text,uint32_t now){for(;*text;++text)diagnostic.console(*text,host,now);};
  command("READ_MS42\n",4100);CHECK(!Mock::endpoint(2)); // quiet period
  command("READ_MS42x\n",4400);CHECK(!Mock::endpoint(2));
+ // Sharing the console parser must not enable monitor commands in the probe.
+ for(const char* text:{"START_MS42\n","LIVE_MS42\n","STOP_MS42\n","STATUS_MS42\n","n\np\n","\r\n",
+                       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxREAD_MS42\n"}) {
+  command(text,4400);CHECK(!Mock::endpoint(2));
+ }
  command("READ_MS42\n",4400);auto* request=Mock::endpoint(2);
  CHECK(request && request->num_bytes==5 && !std::memcmp(request->data_buffer,Ms42::request,5));
  Mock::complete(request,USB_TRANSFER_STATUS_COMPLETED,5);host.poll();diagnostic.poll(host,4401);
  command("READ_MS42\n",4800);CHECK(!Mock::endpoint(2));
  diagnostic.poll(host,6500);command("READ_MS42\n",6900);CHECK(!Mock::endpoint(2));
+ command("READ_MS",6900); // A partial command must not survive a new connection.
  diagnostic.disconnected();stop(host);start(host,true);diagnostic.poll(host,7000);CHECK(!Mock::endpoint(2));
+ command("42\n",7400);CHECK(!Mock::endpoint(2));
  command("READ_MS42\n",7400);CHECK(Mock::endpoint(2));diagnostic.disconnected();stop(host);
  start(host,true);diagnostic.poll(host,8000);
  for(unsigned i=0;i<10;++i) {

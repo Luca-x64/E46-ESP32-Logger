@@ -1,4 +1,0 @@
-USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
-USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
-USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0
-USB_STATUS host=ready devices=0 opened=no vid=0000 pid=0000 connects=0 disconnects=0

@@ -5,6 +5,14 @@
 namespace Ms42 {
 constexpr uint8_t request[]={0x12,0x05,0x0b,0x03,0x1f};
 constexpr uint32_t timeoutMs=2000, quietMs=100;
+constexpr uint32_t requestIntervalMs=1000, requestQuietMs=300;
+constexpr uint8_t maxBoundedReads=10;
+
+// The probe and monitor share timing, but retain their own acquisition policies.
+inline bool requestTimingReady(uint32_t now,uint32_t attempts,uint32_t lastAttempt,uint32_t lastRx) {
+ return (!attempts || uint32_t(now-lastAttempt)>=requestIntervalMs) &&
+        uint32_t(now-lastRx)>=requestQuietMs;
+}
 enum class Result { Idle, Waiting, PositiveFrame, EcuStatus, Timeout, Address, Length, Checksum, ExtraData, Transport };
 // Single bounded exchange. No scan, resynchronization, retries or signal decoding.
 class Exchange {
@@ -53,14 +61,4 @@ inline const char* name(Result r) {
  case Result::ExtraData:return "unexpected_extra_data";default:return "transport_error";
  }
 }
-// Exact complete command only. Long lines cannot trigger via a matching suffix.
-class Command {
- char line[24]{};size_t used=0;bool overflow=false;
- public:
- void reset(){used=0;overflow=false;}
- bool feed(char c) {
-  if(c=='\r'||c=='\n') {bool yes=!overflow && used==9 && !std::memcmp(line,"READ_MS42",9);reset();return yes;}
-  if(used==sizeof(line)){overflow=true;return false;}line[used++]=c;return false;
- }
-};
 }

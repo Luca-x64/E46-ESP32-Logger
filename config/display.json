@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "button": {"gpio": 4, "debounce_ms": 35},
+  "gear_digit": {
+    "enabled": true,
+    "common": "anode",
+    "segments": {"a": 13, "b": 14, "c": 10, "d": 9, "e": 3, "f": 12, "g": 11}
+  },
+  "pages": [
+    {"id": "temperature", "title": "Temperature", "layout": "rows", "fields": ["oil_candidate_c", "coolant_c", "intake_c"]},
+    {"id": "olio_marcia", "title": "Olio e marcia", "layout": "rows", "fields": ["oil_candidate_c", "gear"]},
+    {"id": "carburazione", "title": "Correzioni carburazione", "layout": "grid", "fields": ["stft_b1_pct", "ltft_b1_pct", "stft_b2_pct", "ltft_b2_pct"]},
+    {"id": "alimentazione", "title": "Tensione e aspirazione", "layout": "rows", "fields": ["battery_v", "maf_g_s", "intake_c"]}
+  ]
+}

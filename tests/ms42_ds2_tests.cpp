@@ -1,4 +1,5 @@
 #include "ms42_ds2.h"
+#include "ms42_commands.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -28,15 +29,26 @@ int main(){
  // Max bounded frame and payload containing request bytes are legal.
  f.assign(128,0);f[0]=0x12;f[1]=128;f[2]=0xa0;for(size_t i=0;i<sizeof(request);++i)f[i+3]=request[i];x=0;for(size_t i=0;i<127;++i)x^=f[i];f[127]=x;
  e.start(0);feed(e,f);e.txCompleted();e.tick(110);CHECK(e.result()==Result::PositiveFrame && e.size()==128);
- // First real vehicle capture; provenance in tests/data/ms42-analog-2026-11-12.json.
+ // First real vehicle capture; provenance in docs/evidenze/ms42-analog-2026-11-12.json.
  const std::vector<uint8_t> captured={0x12,0x26,0xa0,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x5b,0x5c,0x54,0x5b,0xb0,0x00,0x00,0x15,0xc4,0x8f,0xed,0xa0,0x78,0x71,0x80,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x08,0x08,0x00,0x36};
  e.start(0);feed(e,{request,request+sizeof(request)},10);
  for(size_t i=0;i<captured.size();++i)e.feed(captured[i],20+uint32_t(i));
  e.txCompleted();e.tick(157);
  CHECK(e.result()==Result::PositiveFrame && e.echoSeen() && e.size()==38);
  CHECK(!std::memcmp(e.frame(),captured.data(),captured.size()));
- Command c;int commands=0;for(char b:std::vector<char>{'R','E','A','D','_','M','S','4','2'}){CHECK(!c.feed(b));}CHECK(c.feed('\r'));CHECK(!c.feed('\n'));
- for(const char* text:{"READ_MS42x\n","xREAD_MS42\n","READ_MS4\n","READ_MS42","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxREAD_MS42\n"}){c.reset();for(const char* b=text;*b;++b)commands+=c.feed(*b);}
- CHECK(commands==0);c.reset();for(const char* b="READ_MS42\nREAD_MS42\n";*b;++b)commands+=c.feed(*b);CHECK(commands==2);
+ ConsoleCommands c;int commands=0;
+ for(char b:std::vector<char>{'R','E','A','D','_','M','S','4','2'}){CHECK(c.feed(b)==Command::None);}
+ CHECK(c.feed('\r')==Command::Read);CHECK(c.feed('\n')==Command::None);
+ // The standalone probe accepts only Read even though the parser is shared.
+ for(const char* text:{"READ_MS42x\n","xREAD_MS42\n","READ_MS4\n","READ_MS42","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxREAD_MS42\n",
+                       "START_MS42\n","LIVE_MS42\n","STOP_MS42\n","STATUS_MS42\n","n\np\n"}) {
+  c.reset();for(const char* b=text;*b;++b)commands+=c.feed(*b)==Command::Read;
+ }
+ CHECK(commands==0);c.reset();for(const char* b="READ_MS42\nREAD_MS42\n";*b;++b)commands+=c.feed(*b)==Command::Read;CHECK(commands==2);
+ CHECK(!requestTimingReady(299,0,0,0));CHECK(requestTimingReady(300,0,0,0));
+ CHECK(!requestTimingReady(1299,1,300,320));CHECK(requestTimingReady(1300,1,300,320));
+ CHECK(!requestTimingReady(1300,1,300,1001));
+ const uint32_t base=0xfffffff0u;
+ CHECK(!requestTimingReady(base+999,1,base,base));CHECK(requestTimingReady(base+1000,1,base,base));
  std::printf("PASS %d DS2 checks (synthetic frames plus recorded vehicle response)\n",checks);
 }

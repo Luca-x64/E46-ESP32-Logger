@@ -6,6 +6,7 @@
 #include <KLine.h>
 #include "config.h"
 #include "vehicle_profile.h"
+#include "display_ui.h"
 #if CAR_ENABLE_USB_MS42
 #include "ms42_monitor_app.h"
 static_assert(!cfg::enableK && !cfg::enableCan && !cfg::enableIbus, "MS42 USB monitor requires GPIO vehicle buses disabled");
@@ -14,13 +15,12 @@ static_assert(!cfg::enableK && !cfg::enableCan && !cfg::enableIbus, "MS42 USB mo
 using namespace car;
 Store dataStore;
 Navigation navigation;
-Button button;
+DisplayUi::ForwardButton button;
 IbusParser ibusParser;
 bool canRunning=false,ibusRunning=false,configOk=false;
 uint32_t canFrames=0,ibusFrames=0,logDropped=0,uartErrors=0;
 QueueHandle_t ibusEvents=nullptr;
 
-void emit(const char* line);
 void startupReport(){
   char line[240];
   snprintf(line,sizeof(line),
@@ -61,7 +61,7 @@ KSettings kSettings(){
 }
 KLine diagnostic(kWire,dataStore,kSettings());
 
-// Non-blocking console sink: drop a complete line if USB cannot accept it.
+// Non-blocking console sink: drop a complete line if UART0 cannot accept it.
 void emit(const char* line){
   const size_t n=strlen(line);
   if(Serial && Serial.availableForWrite()>=int(n))Serial.write(reinterpret_cast<const uint8_t*>(line),n);
@@ -98,17 +98,23 @@ void handleFrame(const Frame& f,uint32_t now){
   else if(up!=down)navigation.wheel(up?1:-1,now,cfg::cruiseFreshMs,cfg::wheelReleaseMs);
 }
 bool validateConfig(){
-  struct Pin {int n;bool output;};
-  Pin pins[6];size_t count=0;
+  struct Pin {int n;bool output;bool displayJtagPin=false;};
+  Pin pins[13];size_t count=0;
   if(cfg::enableCan){pins[count++]={cfg::canRx,false};pins[count++]={cfg::canTx,true};}
   if(cfg::enableK){pins[count++]={cfg::kRx,false};pins[count++]={cfg::kTx,true};}
   if(cfg::enableIbus)pins[count++]={cfg::ibusRx,false};
   if(cfg::button>=0)pins[count++]={cfg::button,false};
+#if CAR_ENABLE_USB_MS42
+  if(DisplayConfig::digitEnabled)for(unsigned i=0;i<7;++i){
+    int pin=DisplayConfig::segmentPins[i];
+    pins[count++]={pin,true,i==4 && pin==3}; // Explicit segment-e GPIO3/JTAG exception.
+  }
+#endif
   for(size_t i=0;i<count;++i){
     int n=pins[i].n;
     if(n<0 || !GPIO_IS_VALID_GPIO(n) || (pins[i].output && !GPIO_IS_VALID_OUTPUT_GPIO(n)))return false;
     // USB, boot strapping, typical module flash/PSRAM. Board schematic is authoritative.
-    if(n==19 || n==20 || n==0 || n==3 || n==45 || n==46 || (n>=26 && n<=37))return false;
+    if(n==19 || n==20 || n==0 || (n==3 && !pins[i].displayJtagPin) || n==43 || n==44 || n==45 || n==46 || n==48 || (n>=26 && n<=37))return false;
     for(size_t j=0;j<i;++j)if(pins[j].n==n)return false;
   }
   return cfg::pollMs>=55 && cfg::kInterByteMs>=5 && cfg::kInterByteMs<=20;
@@ -177,17 +183,22 @@ void loop(){
     uint8_t bytes[64];int n=uart_read_bytes(UART_NUM_2,bytes,sizeof(bytes),0);
     for(int i=0;i<n;++i){Frame f;if(ibusParser.feed(bytes[i],now,f)){++ibusFrames;handleFrame(f,now);}}
   }
-  if(cfg::button>=0 && button.update(digitalRead(cfg::button)==LOW,now,cfg::debounceMs))navigation.move(1);
+  if(cfg::button>=0 && button.update(digitalRead(cfg::button)==LOW,now,cfg::debounceMs)){
+#if CAR_ENABLE_USB_MS42
+    Ms42App::nextPage();
+#else
+    navigation.move(1);
+#endif
+  }
   // Legacy console keeps single-character page controls. Monitor uses whole lines.
 #if !CAR_ENABLE_USB_MS42
-  for(unsigned i=0;i<8 && Serial.available();++i){int c=Serial.read();if(c=='n')navigation.move(1);if(c=='p')navigation.move(-1);}
-  #endif
+  for(unsigned i=0;i<8 && Serial.available();++i){int c=Serial.read();if(c=='n')navigation.move(1);}
+#endif
   if(age(now,lastRender)>=cfg::renderMs || lastPage!=navigation.index()){
 #if CAR_ENABLE_USB_MS42
     Ms42App::render(dataStore,now);
-    lastRender=now;lastPage=navigation.index();
 #else
-    renderer.render(pages[navigation.index()],dataStore,now);lastRender=now;lastPage=navigation.index();
+    renderer.render(pages[navigation.index()],dataStore,now);
     char line[240];
     snprintf(line,sizeof(line),"STATUS CAN=%s/%lu IBUS=%s/%lu K=%s replies=%lu err=%lu timeout=%lu kw=%lu drop=%lu\n",
       canRunning?"on":(cfg::enableCan?"failed":"disabled"),(unsigned long)canFrames,
@@ -198,6 +209,7 @@ void loop(){
       diagnostic.selectedEcu(),diagnostic.keyword1(),diagnostic.keyword2(),diagnostic.lastNegative,
       (unsigned long)ibusParser.errors,(unsigned long)uartErrors);emit(line);
 #endif
+    lastRender=now;lastPage=navigation.index();
   }
   delay(1);
 }

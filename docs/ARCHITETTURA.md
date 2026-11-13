@@ -7,6 +7,7 @@ Ambito: firmware principale `src/main.cpp` e CarCore, riscontrati l'11 novembre 
 | File | Responsabilità |
 |---|---|
 | [main.cpp](../src/main.cpp) | Adattatori ESP32, avvio e loop, ricezione bus, console |
+| [ms42_commands.h](../include/ms42_commands.h) | Parser console condiviso da probe e monitor; non invia richieste |
 | [KLine.h](../lib/CarCore/KLine.h) | Macchina a stati ISO 9141-2, richieste e risposte sopra KWire |
 | [CarCore.h](../lib/CarCore/CarCore.h) | Modello dati, conversioni PID, parser e regole, navigazione e Renderer |
 | [config.h](../include/config.h) | Abilitazioni, GPIO, velocità e tempi |
@@ -32,17 +33,23 @@ I probe USB rimangono in `src/usb_host_probe.cpp`, escluso dal main. Condividono
 
 Il nucleo è header-only e indipendente da Arduino. Il loop applicativo è il solo proprietario di Store e navigazione; i driver ESP-IDF gestiscono internamente le code. Il task USB gestisce gli eventi di libreria; solo il loop aggiorna controller, snapshot e Store.
 
+### Semplificazione del codice — 13 novembre 2026
+
+Probe e monitor usano un solo `ConsoleCommands` per riconoscere righe complete: terminatori CR/LF, overflow e caratteri non stampabili sono gestiti nello stesso punto. Il probe accetta soltanto `Command::Read`; START/LIVE/STOP restano comandi del monitor. La funzione `requestTimingReady()` in `ms42_ds2.h` riunisce i controlli di pausa fra richieste (1000 ms) e quiete RX (300 ms), usati sia all'accettazione sia prima dell'invio; il limite bounded condiviso resta dieci tentativi.
+
+Nel decoder tutti i campi a 16 bit, inclusi gli RPM, usano `readBigEndian16`; nel main l'aggiornamento dei riferimenti temporali del rendering è comune ai due ambienti. L'analisi di trasporto USB, DS2, monitor, CarCore e strumenti PC non ha motivato una fusione dei loro cicli: possiedono risorse, tempi e regole diversi. Cleanup dei trasferimenti asincroni, STOP prima di `schedule()` e invalidazione dei dati restano responsabilità esplicite dei rispettivi livelli. Gli esiti software e i limiti hardware sono nello [stato](STATO_E_VERIFICHE.md#verifiche-software-registrate).
+
 ## main.cpp — coordinamento e hardware
 
 `setup()` avvia Serial a 115200, esegue `validateConfig()` ed emette BOOT e CONFIG. I due report usano `Serial.print()` una sola volta: la correzione della sessione precedente evita che CONFIG sia scartato mentre il buffer sta smaltendo BOOT. Se la configurazione è invalida le interfacce non partono; altrimenti vengono inizializzati il pulsante e i bus abilitati.
 
-`loop()` acquisisce il tempo corrente e fa avanzare `diagnostic.tick(now)` se K-line è abilitata. Riceve al massimo 32 messaggi CAN e 64 byte I-bus per iterazione, gestisce gli errori UART, passa i frame a `handleFrame()`, controlla il pulsante e legge fino a otto caratteri console. `n`/`p` cambiano pagina. Il renderer viene chiamato ogni 1000 ms o al cambio pagina, seguito da STATUS e DETAIL. Il loop termina con `delay(1)`.
+`loop()` acquisisce il tempo corrente e fa avanzare `diagnostic.tick(now)` se K-line è abilitata. Riceve al massimo 32 messaggi CAN e 64 byte I-bus per iterazione, gestisce gli errori UART, passa i frame a `handleFrame()`, controlla il pulsante e legge fino a otto caratteri console nel main predefinito. `n` avanza pagina; indietro da console è stato rimosso. Il renderer viene chiamato ogni 1000 ms o al cambio pagina, seguito da STATUS e DETAIL. Il loop termina con `delay(1)`. Il monitor USB usa invece il modello pagine descritto sotto.
 
 `EspKWire` usa `HardwareSerial(1)`: durante l'inizializzazione controlla RX/TX come GPIO; poi avvia UART 8N1. È un adattatore per un transceiver esterno, non per USB. `kSettings()` trasferisce al driver i parametri di config.h.
 
 `handleFrame()` esegue cattura opzionale, decoder CAN e regole cruise/tasti. Se OFF e ON coincidono prevale il blocco. I messaggi tasto non impostano il cruise; eventi avanti/indietro ambigui non producono navigazione. La logica esiste, ma tutte le regole del profilo sono vuote.
 
-`ConsoleRenderer` mostra valore, unità, età e sorgente dei dati freschi; distingue `-- (non disponibile)` da `-- (scaduto)`. `emit()` scarta una riga se non entra nel buffer seriale e incrementa `logDropped`. I report iniziali e il logging continuo hanno quindi comportamenti diversi. Alcuni commenti del sorgente dicono ancora “USB”, ma Serial è instradata su UART0 tramite il bridge USB-UART.
+`ConsoleRenderer` mostra valore, unità, età e sorgente dei dati freschi; distingue `-- (non disponibile)` da `-- (scaduto)`. `emit()` scarta una riga se non entra nel buffer seriale e incrementa `logDropped`. I report iniziali e il logging continuo hanno quindi comportamenti diversi. Serial è instradata su UART0 tramite il bridge USB-UART.
 
 ## CarCore.h — dal byte al dato
 
@@ -54,7 +61,7 @@ Il nucleo è header-only e indipendente da Arduino. Il loop applicativo è il so
 
 `Store` conserva per ogni `Metric`: valore, timestamp a 32 bit, validità e sorgente. `fresh()` usa sottrazione unsigned, valida anche al wrap di `millis()` per gli intervalli brevi utilizzati. Un errore non trasforma una misura in zero: resta l'ultimo campione con timestamp originale, poi viene mostrato scaduto. Non sono accettati NaN/Inf. Il monitor pubblica `Source::Ms42` e invalida questa sorgente su disconnessione/errore. Se più driver scrivono la stessa metrica prevale l'ultimo aggiornamento; un profilo di produzione dovrebbe assegnare una sorgente autorevole o aggiungere arbitraggio esplicito.
 
-`decodePid()` accetta solo payload Mode 01 già estratti e controlla la lunghezza minima. Il driver di trasporto verifica lunghezza esatta, header, sorgente, servizio, PID e checksum. `Source::Sensor` è disponibile per sensori futuri. La tabella completa dei PID è nel [TLDR](../quick_read_TLDR.md#pid-diagnostici-implementati).
+`decodePid()` accetta solo payload Mode 01 già estratti e controlla la lunghezza minima. Il driver di trasporto verifica lunghezza esatta, header, sorgente, servizio, PID e checksum. `Source::Sensor` è disponibile per sensori futuri. La tabella completa dei PID è nel [riferimento PID](#pid-diagnostici-implementati).
 
 Non chiamare rapporto lambda la tensione narrowband. Il secondo byte dei PID 14–17 non viene esposto come correttore specifico sonda; sono disponibili separatamente i correttori banco 06–09. Per 24–27 viene usato il rapporto, non la tensione degli ultimi due byte. Mancano la decodifica presenza sonde 13/1D e la mappa fisica banco/sensore: usare i nomi slot fino a verificarla.
 
@@ -120,9 +127,19 @@ Mancano il dettaglio `esp_err_t` degli errori di avvio e i contatori overflow TW
 
 Le pagine non si adattano ai PID disponibili e non modificano il polling. Non esiste una funzione che sospenda le richieste della pagina o il display.
 
-`Renderer` riceve pagina, store e tempo corrente. La console è il solo renderer. OLED/LCD, indicatore marcia e LED non sono implementati; le decisioni future sono nella [roadmap](../ROADMAP.md).
+`Renderer` riceve pagina, store e tempo corrente. La console è il solo renderer del firmware. La dashboard PC calcola ora la marcia con `scripts/ms42_gear.py`, condiviso con il registratore CSV, usando i dati già ricevuti. OLED/LCD, indicatore fisico e LED non sono implementati; le decisioni future sono nella [roadmap](STATO_E_VERIFICHE.md#prossimi-passi).
 
-Pulsante locale attivo basso con pull-up, debounce 35 ms, evento sul fronte di pressione e nessuna ripetizione. `n` e `p` dalla console UART0 simulano navigazione locale senza inviare alcun messaggio all'auto.
+Pulsante locale attivo basso con pull-up: `DisplayUi::ForwardButton` applica antirimbalzo configurabile, un solo evento per pressione e riarmo dopo rilascio. Premuto all'avvio non genera un evento. `n` avanza dalla console UART0 senza inviare alcun messaggio all'auto; nessun comando indietro.
+
+### Modello pagine e digit del monitor MS42
+
+`config/display.json` è validato da `scripts/display_config.py`, letto dalla dashboard e compilato in `include/display_config_generated.h` dal pre-build PlatformIO (anche CMake lo rigenera). Il generatore importa dal modulo PC `ms42_gear.py` i parametri geometrici e di conferma: il port C++ non mantiene una seconda tabella di calibrazione indipendente. Il profilo GPIO blocca memoria, strapping, USB, console, RGB, pin invalidi e sovrapposti.
+
+`DisplayUi::Model` in `include/display_ui.h` conserva la pagina, aggiorna stima e valori dallo snapshot MS42, invalida per scadenza/epoch USB e produce `PageView`. Nessun accesso a bus o GPIO nella logica pura. `Renderer::present(PageView)` è il punto d'integrazione per un futuro display pagine, registrabile via `Ms42App::setPageRenderer`. La presentazione seriale comunica `UI_STATE` e i dati compatti esistenti; la dashboard seleziona per ID e controlla l'hash della configurazione. Nessuna eco di comandi fra PC e MCU: N invia `n`, la pagina cambia sull'MCU e il successivo stato aggiorna il PC.
+
+Il driver digit in `ms42_monitor_app.h` usa la stima locale e scrive soltanto quando cambia il carattere, spegnendo i segmenti prima di applicare la nuova maschera. Segmenti a..g e anodo/catodo sono configurabili; nel profilo corrente 5161BS ad anodo comune, GPIO13/14/10/9/3/12/11 e sette resistenze esterne. GPIO3 e ammesso solo per il segmento e, dopo verifica del suo ruolo JTAG e lettura STRAP_JTAG_SEL=0 sulla scheda; GPIO46 resta escluso. `-` indica dato non determinabile; non implementa N/R. Il PC usa direttamente gear pubblicato nello stato MCU quando disponibile, con scadenza e controllo 0..5; conserva la stima locale solo per demo e vecchi firmware. Il CSV continua a ricalcolare dai frame grezzi. Il CMD segue il digit con la latenza della consegna seriale, senza una seconda conferma indipendente.
+
+Sul PC `display_output.py` costruisce un modello con celle (valore o `None`, unità, precisione, nota), presentato da `ConsolePageRenderer` o `JsonPageRenderer`. Campi LTFT sono forzati indisponibili, anche se una riga console contiene chiavi omonime: non esiste una mappatura nel blocco MS42 corrente. Cambiare pagina/layout non cambia acquisizione, intervallo o contenuto dei log.
 
 Volante: stato cruise inizialmente sconosciuto. Solo un match esplicito `cruiseOff`, recente entro 500 ms, abilita il cambio pagina. Cruise abilitato, anche in standby, o match ambiguo deve bloccare. Il codice applica il blocco ai match ON; la semantica reale dello standby deve ancora essere identificata nel profilo vettura. Le regole tasti non modificano lo stato cruise. Una pressione ripetuta produce un evento; un messaggio di rilascio o silenzio oltre 250 ms riarma il tasto. Calibrare quest'ultimo intervallo sul periodo reale dei messaggi per non interpretare una pressione lunga come più pressioni.
 
@@ -130,7 +147,7 @@ Le regole attuali confrontano un byte mascherato e non validano contatori/fresch
 
 ## Configurazione e impostazioni conservative
 
-Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configurazione è coerente con l'MVP previsto su USB-OTG: il cavo FT232R non usa GPIO UART e la modalità monitor lo integra tramite un ambiente di build esplicito. Una futura configurazione `local_config.h` riguarda interfacce GPIO e transceiver esterni con schema verificato; le macro abilitano interfacce e assegnano pin. Il resto è in `config.h`, il profilo veicolo in `vehicle_profile.h`. La configurazione richiede ricompilazione.
+Le tre interfacce veicolo partono disabilitate e i loro GPIO restano `-1`. Il pulsante è ora GPIO4; nel monitor USB è abilitato anche il digit sui GPIO5..11. Questa configurazione conserva il percorso FT232R USB-OTG senza GPIO UART per la diagnostica. `local_config.h` riguarda interfacce veicolo GPIO e transceiver esterni con schema verificato. Pagine, pulsante e digit sono in `config/display.json`, il resto in `config.h`, il profilo veicolo in `vehicle_profile.h`. La configurazione MCU richiede ricompilazione.
 
 | Parametro | Significato nel codice |
 |---|---|
@@ -138,7 +155,7 @@ Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configura
 | `CAR_CAN_RX`, `CAR_CAN_TX` | Pin verso transceiver CAN; il driver richiede entrambi anche in listen-only |
 | `CAR_K_RX`, `CAR_K_TX` | Pin verso transceiver diagnostico UART, non verso il cavo USB |
 | `CAR_IBUS_RX` | Ricezione bus abitacolo, nessun TX assegnato |
-| `CAR_BUTTON` | Pulsante attivo basso; -1 lo disabilita |
+| `button.gpio` in `config/display.json` | Pulsante attivo basso su GPIO4; -1 lo disabilita |
 | `canBitrate` | Default 500000, ipotesi non verificata sulla vettura |
 | `kEcho`, `ecuSource` | Eco abilitata; -1 seleziona la prima ECU con risposta PID 00 valida |
 | `pollMs` | 150 ms dopo la transazione; non è una frequenza per ciascuna misura |
@@ -146,7 +163,7 @@ Le tre interfacce partono disabilitate; tutti i GPIO sono `-1`. Questa configura
 | `cruiseFreshMs`, `wheelReleaseMs`, `debounceMs` | Stato cruise 500 ms, riarmo per silenzio oltre 250 ms, debounce pulsante 35 ms |
 | `rawLog` | Cattura frame sulla console, false per default |
 
-`validateConfig()` rifiuta GPIO duplicati, non validi e un insieme conservativo di pin USB (19/20), strapping (0/3/45/46) e memoria (26–37). Richiede inoltre `pollMs >= 55` e spaziatura TX fra 5 e 20 ms. Questi controlli non certificano pinout o tempi compatibili con la MS42. EN/STB dei transceiver, inversione elettrica, alimentazione e protezioni richiedono una definizione hardware separata; non esistono driver per il loro controllo.
+`validateConfig()` rifiuta GPIO duplicati, non validi e un insieme conservativo di pin USB (19/20), strapping (0/3/45/46), memoria (26–37), console (43/44) e RGB (48); include i sette segmenti del digit nel controllo delle collisioni. Per il cablaggio confermato esiste una sola eccezione: segmento e del digit su GPIO3; nessuna eccezione per pulsante o bus veicolo. Richiede inoltre `pollMs >= 55` e spaziatura TX fra 5 e 20 ms. Questi controlli non certificano pinout o tempi compatibili con la MS42. EN/STB dei transceiver, inversione elettrica, alimentazione e protezioni richiedono una definizione hardware separata; non esistono driver per il loro controllo.
 
 ## Limiti e punti di estensione
 
@@ -154,4 +171,51 @@ Il trasporto UART e il parser ISO del main non implementano DS2, KWP2000, ISO-TP
 
 Per verificare cambiamenti al nucleo si usa la suite host, con stimoli validi, corrotti, limiti, timeout e dati scaduti. La build target verifica anche gli adattatori Arduino/ESP-IDF; soltanto prove hardware separate possono validare trasporto, tempi e vettura. Le verifiche storiche sono registrate in [Stato ed evidenze](STATO_E_VERIFICHE.md), senza attribuirle a questo riordino.
 
-Riferimenti tecnici già citati nei documenti originali, conservati senza nuova verifica esterna: [Espressif TWAI](https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32s3/api-reference/peripherals/twai.html), [Obduino, sequenza ISO 9141](https://github.com/Magister54/opengauge/blob/master/obduino/obduino.pde), [ELMduino, catalogo OBD](https://github.com/PowerBroker2/ELMduino/blob/master/src/ELMduino.cpp), [implementazione I-bus](https://github.com/the-vty/bmw-ibus-bluetooth/blob/master/firmware/ibus.c). Non certificano la compatibilità con la vettura. Le fonti della ricerca su tempi K-line e DS2 rimangono nel [TLDR](../quick_read_TLDR.md#tempi-di-lettura-k-line-e-possibilità-ds2).
+Riferimenti tecnici già citati nei documenti originali, conservati senza nuova verifica esterna: [Espressif TWAI](https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32s3/api-reference/peripherals/twai.html), [Obduino, sequenza ISO 9141](https://github.com/Magister54/opengauge/blob/master/obduino/obduino.pde), [ELMduino, catalogo OBD](https://github.com/PowerBroker2/ELMduino/blob/master/src/ELMduino.cpp), [implementazione I-bus](https://github.com/the-vty/bmw-ibus-bluetooth/blob/master/firmware/ibus.c). Non certificano la compatibilità con la vettura. Le fonti della ricerca su tempi K-line e DS2 rimangono nel [riferimento tempi](#tempi-di-lettura-k-line-e-possibilità-ds2).
+
+
+## PID diagnostici implementati
+
+I PID identificano i parametri richiesti alla centralina tramite OBD Mode 01. I numeri seguenti sono esadecimali: non sono pin fisici.
+
+| PID | Segnale | Unità |
+|---|---|---|
+| `0x04` | Carico motore calcolato | % |
+| `0x05` | Temperatura liquido refrigerante | °C |
+| `0x06` | Correzione carburante breve termine, banco 1 (STFT) | % |
+| `0x07` | Correzione carburante lungo termine, banco 1 (LTFT) | % |
+| `0x08` | Correzione carburante breve termine, banco 2 (STFT) | % |
+| `0x09` | Correzione carburante lungo termine, banco 2 (LTFT) | % |
+| `0x0C` | Giri motore | rpm |
+| `0x0D` | Velocità veicolo | km/h |
+| `0x0F` | Temperatura aria aspirata | °C |
+| `0x10` | Portata massica aria (MAF) | g/s |
+| `0x14`–`0x17` | Tensione sonde O2, slot 1–4 rispettivamente | V |
+| `0x24`–`0x27` | Rapporto di equivalenza sonde wideband, slot 1–4 rispettivamente | Rapporto adimensionale |
+| `0x42` | Tensione centralina | V |
+| `0x46` | Temperatura ambiente | °C |
+| `0x5C` | Temperatura olio motore | °C |
+
+I PID `0x00`, `0x20` e `0x40` servono invece a scoprire i parametri supportati, rispettivamente negli intervalli `0x01`–`0x20`, `0x21`–`0x40` e `0x41`–`0x60`. Le interrogazioni successive avvengono solo se indicate dalla bitmap precedente.
+
+**Implementato nel firmware non significa disponibile sulla tua MS42:** il driver interroga solo i parametri dichiarati supportati dalla centralina. In particolare, temperatura olio e wideband non sono garantite. Gli slot delle sonde non sono ancora associati a banco/sensore fisico verificato. La tensione O2 non viene convertita in rapporto lambda.
+
+Fonti nel progetto:
+
+- [CarCore.h, funzione decodePid()](../lib/CarCore/CarCore.h): associazione PID, misura e conversione implementata.
+- [KLine.h, lista pids e funzione next()](../lib/CarCore/KLine.h): parametri interrogati e scoperta dei PID supportati.
+- [Architettura, contratti dei dati](ARCHITETTURA.md#contratti-dei-dati): limiti di interpretazione delle sonde e delle misure.
+
+## Tempi di lettura K-line e possibilità DS2
+
+Nel main ISO 9141 i 150 ms sono una pausa configurabile dopo la transazione, non un limite dimostrato della MS42. Anche il minimo di 55 ms accettato dalla validazione non certifica la compatibilità sulla vettura. Il [datasheet ELM327, PP 1D, pagina 73](https://www.elmelectronics.com/wp-content/uploads/2017/01/ELM327DS.pdf) riporta una pausa P3 normalmente di circa 59 ms: riferimento di implementazione, non durata totale della nostra lettura.
+
+Il probe DS2 separato legge più dati nella stessa risposta; usa limiti propri descritti nella [specifica](MS42_DS2_PROBE.md). Non modifica `pollMs` del main. Il vecchio appunto “DS2 non implementato” è superato.
+
+Fonti della ricerca precedente, conservate senza nuova verifica esterna in questo riordino:
+
+- [Definizione MS42 ALDLdroid](https://github.com/ChrisHolmgaard/ALDLdroid/blob/main/BMW%20MS42%20-%20standard.adx): origine della mappa analogica usata dal decoder; non prova di ogni sensore della vettura.
+- [Logger.S](https://www.ms4x.net/index.php?title=Logger.S): dichiara fino a 33 Hz su MS42/MS43 nelle proprie configurazioni. Non è una prestazione raggiunta qui e non si ottiene impostando `pollMs=30`.
+- [MS4X TunerPro](https://ms4x.net/index.php?title=TunerPro_Data_Logging): descrive condizioni per il cambio baud prima dell'avviamento. Il nostro probe resta a 9600 baud e non invia quel comando.
+
+La frequenza interna di aggiornamento dei sensori non si deduce dalla sola frequenza delle risposte. Le prove al minimo sono registrate nello [stato corrente](STATO_E_VERIFICHE.md); il confronto INPA resta rinviato.

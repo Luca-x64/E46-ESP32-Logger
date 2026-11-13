@@ -35,4 +35,28 @@ __pycache__/
 Thumbs.db
 
 # Logs
-logs/*
+/logs/*
+!/logs/reference/
+!/logs/realtime/
+/logs/realtime/*
+!/logs/realtime/.gitkeep
+
+# Generated JSON reports and exports stay local by default.
+*.json
+*.jsonl
+
+# Runtime configuration and reproducible test fixtures.
+!/config/display.json
+!/tests/fixtures/**/*.json
+
+# Selected hardware evidence: acquisition, decoder, STOP/hotplug,
+# continuous recording, display validation and current road-test analysis.
+!/docs/evidenze/ms42-analog-2026-11-12.json
+!/docs/evidenze/ms42-fixed-live-verification-2026-11-12.json
+!/docs/evidenze/ms42-monitor-robustness-20261112-230334.json
+!/docs/evidenze/ms42-monitor-hotplug-20261112-225638.json
+!/docs/evidenze/ms42-realtime-20261112-231719.json
+!/docs/evidenze/ms42-realtime-20261112-231719-validation.json
+!/docs/evidenze/5161bs-demo-2026-11-13.json
+!/docs/evidenze/ms42-pulsante-pagine-2026-11-13.json
+!/docs/evidenze/ms42-marce-strada-2026-11-13.json

@@ -5,7 +5,8 @@ Ambiente esplicito `esp32s3-ms42-monitor`, sorgente `src/main.cpp`, macro `CAR_E
 ## Responsabilità
 
 - [usb_host_runtime.h](../include/usb_host_runtime.h): ciclo USB estratto dal probe, condiviso senza duplicare apertura/configurazione/rilascio. Ogni apertura e rimozione cambia l'identificativo di connessione. Callback e applicazione hanno lo stesso proprietario nel loop.
-- [ms42_monitor.h](../include/ms42_monitor.h): controller testabile su PC, parser dei comandi, acquisizione limitata, snapshot e pubblicazione in Store.
+- [ms42_commands.h](../include/ms42_commands.h): parser condiviso dei comandi console.
+- [ms42_monitor.h](../include/ms42_monitor.h): controller testabile su PC, acquisizione, snapshot e pubblicazione in Store.
 - [ms42_monitor_app.h](../include/ms42_monitor_app.h): adattamento Arduino, console e formato delle misure.
 
 La compilazione del monitor rifiuta bus veicolo GPIO abilitati, evitando più trasporti attivi. Il backend [FTDI](FTDI_BACKEND.md), il framing [DS2](MS42_DS2_PROBE.md) e il [decoder](MS42_ANALOG_DECODING.md) conservano contratti separati.
@@ -22,9 +23,19 @@ Timeout, frame negativo/corrotto, layout errato, errori UART/USB, overflow o per
 
 ## Dati e presentazione
 
-Otto misure pubblicate con timestamp di ricezione e `Source::Ms42`: RPM, velocità, refrigerante, aria, tensione ECU, MAF convertito da kg/h a g/s, STFT delle due bancate. Olio/radiatore candidati non vengono pubblicati come misure confermate; carico mg/stroke non occupa la metrica OBD percentuale. Lambda/AFR, O2 e pressione olio restano indisponibili.
+Nel CMD il riepilogo generale resta sempre visibile sopra la pagina selezionata. Un impulso del pulsante GPIO4/GND o `n` cambia soltanto quest'ultima, senza comandi diagnostici. Il firmware emette tutti i 22 valori già decodificati nello snapshot attraverso righe `MS42_DATA` dello stesso campione; il riepilogo include inoltre marcia e LTFT indisponibili. Nessun nuovo polling. Le ulteriori temperature restano candidate, i riscaldatori sono duty-cycle e `fan_raw` è un byte grezzo, non una percentuale validata.
 
-Console compatta a una pagina, aggiornata ogni secondo, con stato di acquisizione e contatori. Dopo 3000 ms senza nuovo campione il dato è scaduto e il valore numerico non viene ripresentato come corrente. Disconnessione/errore invalida subito le misure MS42 senza sovrascriverle con zero o cancellare sorgenti diverse. STOP lascia invecchiare l'ultimo campione.
+Il monitor integrato trasmette `gear=<0..5>` in ogni riga `MS42_MONITOR state=...`, insieme a campione, età e freschezza. È la stessa stima MCU usata dal digit. La dashboard la riproduce nella testata e nell'eventuale cella marcia; 0 significa sconosciuto (`-` fisico, `--` PC), non folle. Dopo aver rilevato il campo, valori mancanti/errati non attivano un calcolo PC alternativo. Resta il fallback locale per firmware precedenti e demo; il CSV continua a calcolare la propria stima dai frame originali. La sincronizzazione segue la consegna seriale (circa 1 Hz), non è una commutazione elettrica simultanea. Nessuna richiesta ECU aggiuntiva.
+
+Otto misure pubblicate in Store con timestamp di ricezione e `Source::Ms42`: RPM, velocità, refrigerante, aria, tensione ECU, MAF convertito da kg/h a g/s, STFT delle due bancate. Dal 13 novembre la console e la dashboard mostrano anche **temperatura olio non validata**, dal campo già disponibile nello snapshot: `oil_candidate_c = raw × 0,796078431 − 48`, byte 9 dei dati (byte 12 del frame senza eco). Non richiede un nuovo comando ECU.
+
+Il valore olio è esposto come `oil_candidate_c` nella riga `MS42_DATA` e resta qualificato come non validato sul veicolo; non viene inserito nella metrica generica `Metric::Oil` di Store. Il candidato radiatore è ora esposto al PC come `radiator_candidate_c`, con la stessa qualifica non validata; carico mg/stroke non occupa la metrica OBD percentuale. Lambda/AFR, O2 e pressione olio restano indisponibili.
+
+La console trasmette tutte le misure compatte ogni secondo, indipendentemente dalla pagina. Il CMD presenta quattro pagine configurabili; il firmware pubblica `UI_STATE config=<hash> page=<id> index=<1-based> count=<n> gear=<0..5>`. `gear=0` significa non determinabile, non folle. Pulsante e comando `n` avanzano soltanto; `p` è ignorato con avviso. La navigazione non modifica richieste o cadenza DS2. Dopo 3000 ms senza nuovo campione il dato è scaduto e il valore numerico non viene ripresentato come corrente. Disconnessione/errore invalida subito le misure MS42 senza sovrascriverle con zero o cancellare sorgenti diverse. STOP lascia invecchiare l'ultimo campione. [Configurazione, renderer e digit](GUIDA_UTENTE.md#pagine-configurabili-e-pulsante).
+
+La dashboard applica le stesse condizioni di freschezza anche all'olio e rifiuta valori non finiti. Con il vecchio firmware, che non emette `oil_candidate_c`, mostra `--`; per visualizzarlo live serve caricare la nuova build monitor. La build integrata risulta ora caricata; la verifica delle nuove funzioni con dati dell'auto resta da eseguire.
+
+Dal 13 novembre la dashboard espone anche aria, tensione ECU, MAF, STFT e contatori FTDI già presenti nella console, senza nuove richieste. Dashboard e cattura temporizzata condividono [ms42_recording.py](../scripts/ms42_recording.py): console grezza, eventi con timestamp, CSV dei frame validi e riepilogo in `logs/realtime/`. La registrazione è automatica anche all'apertura passiva; LIVE resta esplicito. Il CSV decodifica i campi del frame originale anche con il vecchio firmware. Formato e gestione degli errori nella [guida](GUIDA_UTENTE.md#registrazione-automatica-sul-pc).
 
 ## Verifiche
 

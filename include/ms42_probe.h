@@ -1,10 +1,11 @@
 ﻿#pragma once
 #include "ms42_ds2.h"
 #include "ms42_analog.h"
-// Explicit commands only, up to 10 successful reads per connection; any error locks further requests.
+#include "ms42_commands.h"
+// Explicit reads only, up to 10 attempts per connection; any error locks further requests.
 class Ms42Probe {
  Ms42::Exchange exchange;
- Ms42::Command command;
+ Ms42::ConsoleCommands command;
  uint8_t attempts=0;
  uint32_t lastAttempt=0;
  bool used=false,wasReady=false,reported=false;
@@ -38,8 +39,9 @@ class Ms42Probe {
   exchange.tick(now);report();
  }
  void console(char c,FtdiHost& host,uint32_t now) {
-  if(!command.feed(c))return;
-  if(!host.ready()||!wasReady||used||attempts>=10||(attempts && uint32_t(now-lastAttempt)<1000)||uint32_t(now-lastRx)<300) {
+  if(command.feed(c)!=Ms42::Command::Read)return;
+  if(!host.ready()||!wasReady||used||attempts>=Ms42::maxBoundedReads||
+     !Ms42::requestTimingReady(now,attempts,lastAttempt,lastRx)) {
    Serial.println("MS42_REJECTED not_ready_or_busy_or_rate_limit_or_locked; no_request_queued");return;
   }
   ++attempts;lastAttempt=now;

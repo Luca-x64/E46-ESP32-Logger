@@ -18,9 +18,9 @@ Indirizzo DME `0x12`, lunghezza 5, lettura analogica `0B 03`, XOR finale. Si inv
 
 ## Prima lettura reale riuscita - 12 novembre 2026
 
-Richiesta di 5 byte, eco di 5 byte e risposta `12 26 A0 ... XOR` da 38 byte: `tx=5 rx=43`, zero errori. [Log originale](../logs/ms42-single-read-2026-11-12.txt) e [fixture](../tests/data/ms42-analog-2026-11-12.json). Il risultato dimostra una transazione con quella DME nelle condizioni registrate, non compatibilità universale MS42.
+Richiesta di 5 byte, eco di 5 byte e risposta `12 26 A0 ... XOR` da 38 byte: `tx=5 rx=43`, zero errori. [Frame e rapporto conservati](evidenze/ms42-analog-2026-11-12.json); il log singolo è stato rimosso nel riordino del 13 novembre. Il risultato dimostra una transazione con quella DME nelle condizioni registrate, non compatibilità universale MS42.
 
-La versione iniziale consentiva una sola richiesta per connessione. Il ciclo successivo di dieci comandi espliciti e la correzione del decoder sono nel [rapporto datato](MS42_EXTENDED_READINGS.md); lo stato corrente non va dedotto dai vecchi banner.
+La versione iniziale consentiva una sola richiesta per connessione. Il ciclo successivo di dieci comandi espliciti e la correzione del decoder sono nel [rapporto datato](MS42_ANALOG_DECODING.md#dieci-letture-estese--12-novembre-2026); lo stato corrente non va dedotto dai vecchi banner.
 
 ## Test e riferimenti
 
