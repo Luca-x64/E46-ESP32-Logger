@@ -90,6 +90,11 @@ def main():
             recorder.event('capture_result', complete=complete, error=error)
             recorder.close(stop_confirmed=confirmed, error=error)
             print('Sessione salvata in:', recorder.directory)
+            if recorder.report:
+                print('Report HTML salvato in:', recorder.report)
+            if recorder.report_error:
+                print('Errore report HTML:', recorder.report_error)
+                complete = False
             if recorder.error:
                 print('Errore registrazione:', recorder.error)
         if error:

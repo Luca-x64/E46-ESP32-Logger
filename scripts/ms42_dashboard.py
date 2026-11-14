@@ -1,10 +1,11 @@
-"""Windows dashboard and automatic recording of the existing MS42 console."""
+"""Windows/Linux dashboard and automatic recording of the existing MS42 console."""
 import argparse
 import math
 from pathlib import Path
 import re
 import sys
 import time
+from ms42_terminal import TerminalKeyboard
 from ms42_recording import DEFAULT_LOG_DIR, RealtimeLog, send_command
 from ms42_gear import GearEstimator, DIFFERENTIAL_RATIO, GEAR_RATIOS
 from display_config import DEFAULT_CONFIG, FIELDS, config_id, load_config
@@ -181,7 +182,8 @@ def stop_and_confirm(port, dashboard, receive, seconds=3, recorder=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port', default='COM5')
+    parser.add_argument('--port', default='COM5' if sys.platform == 'win32' else None)
+    parser.add_argument('--list-ports', action='store_true', help='Elenca le seriali senza aprirle')
     parser.add_argument('--demo', action='store_true', help='Preview only: never opens a serial port')
     parser.add_argument('--demo-gear', type=int, choices=range(1, 6),
                         help='Simulate a forward gear at 2000 rpm (requires --demo)')
@@ -192,6 +194,13 @@ def main():
     parser.add_argument('--page', help='Initial page ID for offline preview')
     parser.add_argument('--output', choices=('console', 'json'), default='console', help='JSON page view is available with --demo --once')
     args = parser.parse_args()
+    if args.list_ports:
+        from serial.tools.list_ports import comports
+        for port_info in comports():
+            print(f'{port_info.device}: {port_info.description} [{port_info.hwid}]')
+        return 0
+    if not args.demo and not args.port:
+        parser.error('Specificare --port /dev/ttyACM0 (o la porta mostrata da --list-ports)')
     if args.once and not args.demo:
         parser.error('--once requires --demo')
     if args.demo_gear and not args.demo:
@@ -227,20 +236,10 @@ def main():
             print(JsonPageRenderer().render(dashboard.view(time.monotonic())) if args.output == 'json'
                   else dashboard.render(time.monotonic(), demo=True))
             return 0
-    if sys.platform != 'win32' or not sys.stdin.isatty():
-        parser.error('Aprire in un terminale Windows interattivo; --demo --once funziona anche senza terminale.')
-    import ctypes
-    from ctypes import wintypes
-    import msvcrt
-    import serial
-    kernel = ctypes.windll.kernel32
-    kernel.GetStdHandle.restype = wintypes.HANDLE
-    kernel.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-    kernel.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-    handle = kernel.GetStdHandle(-11)
-    mode = ctypes.c_ulong()
-    if kernel.GetConsoleMode(handle, ctypes.byref(mode)):
-        kernel.SetConsoleMode(handle, mode.value | 4)
+    if not sys.stdin.isatty():
+        parser.error('Aprire in un terminale interattivo; --demo --once funziona anche senza terminale.')
+    if not args.demo:
+        import serial
     port, recorder = None, None
     session_error, confirmed = None, None
 
@@ -252,69 +251,75 @@ def main():
             recorder.check()
 
     exit_code = 0
-    try:
-        if not args.demo:
-            recorder = RealtimeLog(args.log_dir, args.port, 'dashboard')
-            dashboard.recording = str(recorder.directory.relative_to(DEFAULT_LOG_DIR.parent.parent)) if recorder.directory.is_relative_to(DEFAULT_LOG_DIR.parent.parent) else str(recorder.directory)
-            port = serial.Serial(port=None, baudrate=115200, timeout=.05, write_timeout=1)
-            port.dtr = port.rts = False
-            port.port = args.port
-            port.open()  # Passive startup: no LIVE or reset commands.
-        print('\x1b[2J\x1b[?25l', end='')
-        last_render = 0
-        while True:
-            if port:
-                receive()
-            else:
-                time.sleep(.05)
-            if msvcrt.kbhit():
-                key = msvcrt.getwch().lower()
-                if key in ('q', '\x03'):
-                    break
-                if key in ('n', ' '):
-                    dashboard.next_page(port, recorder)
-                if port and key in ('l', 's'):
-                    command = 'LIVE_MS42' if key == 'l' else 'STOP_MS42'
-                    send_command(port, command, recorder)
-                    dashboard.notice = 'Avvio richiesto...' if key == 'l' else 'STOP richiesto...'
-            now = time.monotonic()
-            if now - last_render > .2:
-                if args.demo:
-                    dashboard.status_at = now
-                screen = dashboard.render(now, args.demo)
-                print('\x1b[H' + '\n'.join(line + '\x1b[K' for line in screen.splitlines()) + '\x1b[J', end='', flush=True)
-                last_render = now
-    except KeyboardInterrupt:
-        pass
-    except (OSError, serial.SerialException) as exc:
-        session_error = str(exc)
-        dashboard.notice = str(exc)
-        print('\nErrore collegamento:', exc)
-        exit_code = 1
-    finally:
-        print('\x1b[?25h\n', end='', flush=True)
-        if port and port.is_open:
-            try:
-                confirmed = stop_and_confirm(port, dashboard, lambda: receive(False), recorder=recorder)
-                print('STOP confermato.' if confirmed else 'STOP inviato ma non confermato: verificare la scheda.')
-                if not confirmed:
+    with TerminalKeyboard() as keyboard:
+        try:
+            if not args.demo:
+                recorder = RealtimeLog(args.log_dir, args.port, 'dashboard')
+                dashboard.recording = str(recorder.directory.relative_to(DEFAULT_LOG_DIR.parent.parent)) if recorder.directory.is_relative_to(DEFAULT_LOG_DIR.parent.parent) else str(recorder.directory)
+                port = serial.Serial(port=None, baudrate=115200, timeout=.05, write_timeout=1)
+                port.dtr = port.rts = False
+                port.port = args.port
+                port.open()  # Passive startup: no LIVE or reset commands.
+            print('\x1b[2J\x1b[?25l', end='')
+            last_render = 0
+            while True:
+                if port:
+                    receive()
+                else:
+                    time.sleep(.05)
+                key = keyboard.read()
+                if key:
+                    if key in ('q', '\x03'):
+                        break
+                    if key in ('n', ' '):
+                        dashboard.next_page(port, recorder)
+                    if port and key in ('l', 's'):
+                        command = 'LIVE_MS42' if key == 'l' else 'STOP_MS42'
+                        send_command(port, command, recorder)
+                        dashboard.notice = 'Avvio richiesto...' if key == 'l' else 'STOP richiesto...'
+                now = time.monotonic()
+                if now - last_render > .2:
+                    if args.demo:
+                        dashboard.status_at = now
+                    screen = dashboard.render(now, args.demo)
+                    print('\x1b[H' + '\n'.join(line + '\x1b[K' for line in screen.splitlines()) + '\x1b[J', end='', flush=True)
+                    last_render = now
+        except KeyboardInterrupt:
+            pass
+        except OSError as exc:
+            session_error = str(exc)
+            dashboard.notice = str(exc)
+            print('\nErrore collegamento:', exc)
+            exit_code = 1
+        finally:
+            print('\x1b[?25h\n', end='', flush=True)
+            if port and port.is_open:
+                try:
+                    confirmed = stop_and_confirm(port, dashboard, lambda: receive(False), recorder=recorder)
+                    print('STOP confermato.' if confirmed else 'STOP inviato ma non confermato: verificare la scheda.')
+                    if not confirmed:
+                        exit_code = 1
+                        session_error = session_error or 'STOP non confermato'
+                except OSError as exc:
+                    session_error = str(exc)
+                    print('Impossibile confermare STOP:', exc)
                     exit_code = 1
-                    session_error = session_error or 'STOP non confermato'
-            except (OSError, serial.SerialException) as exc:
-                session_error = str(exc)
-                print('Impossibile confermare STOP:', exc)
-                exit_code = 1
-            try:
-                port.close()
-            except OSError as exc:
-                session_error = str(exc)
-                exit_code = 1
-        if recorder:
-            recorder.close(stop_confirmed=confirmed, error=session_error)
-            print('Sessione salvata in:', recorder.directory)
-            if recorder.error:
-                print('Errore registrazione:', recorder.error)
-                exit_code = 1
+                try:
+                    port.close()
+                except OSError as exc:
+                    session_error = str(exc)
+                    exit_code = 1
+            if recorder:
+                recorder.close(stop_confirmed=confirmed, error=session_error)
+                print('Sessione salvata in:', recorder.directory)
+                if recorder.report:
+                    print('Report HTML salvato in:', recorder.report)
+                if recorder.report_error:
+                    print('Errore report HTML:', recorder.report_error)
+                    exit_code = 1
+                if recorder.error:
+                    print('Errore registrazione:', recorder.error)
+                    exit_code = 1
     return exit_code
 
 

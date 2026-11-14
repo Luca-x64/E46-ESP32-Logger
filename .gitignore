@@ -37,6 +37,9 @@ Thumbs.db
 # Logs
 /logs/*
 !/logs/reference/
+!/logs/charts/
+/logs/charts/*
+!/logs/charts/*.html
 !/logs/realtime/
 /logs/realtime/*
 !/logs/realtime/.gitkeep

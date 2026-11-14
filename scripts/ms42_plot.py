@@ -51,16 +51,50 @@ def load_session(path):
         t = float(row['elapsed_s']) - start
         if not math.isfinite(t) or (samples and t <= samples[-1]['t']):
             raise ValueError('Timestamp PC non strettamente crescenti')
-        samples.append(dict(t=t, utc=row['received_utc'], epoch=row['connection_epoch'], device=int(row['device_at_ms']), values=values))
+        samples.append(dict(t=t, utc=row['received_utc'], epoch=row['connection_epoch'], device=int(row['device_at_ms']), values=values,
+                            elapsed_s=float(row['elapsed_s']), raw_hex=row['raw_hex'], gear_reason=row.get('gear_reason', '')))
     return dict(session=path.name, source=str(path / 'samples.csv'), sha256=hashlib.sha256(raw).hexdigest(), fields=fields,
                 groups=GROUPS, samples=samples, metadata=json.loads((path / 'session.json').read_text(encoding='utf-8')))
+
+
+def write_report(session, output=None):
+    """Validate the recording, then atomically write an entirely offline HTML."""
+    session = Path(session).resolve()
+    data = load_session(session)
+    output = Path(output) if output is not None else ROOT / 'logs/charts' / (session.name + '.html')
+    template = Path(__file__).with_name('ms42_plot_template.html').read_text(encoding='utf-8')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output.with_suffix(output.suffix + '.tmp')
+    try:
+        temporary.write_text(template.replace('__DATA_JSON__', json.dumps(
+            data, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c')), encoding='utf-8')
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return dict(output=str(output.resolve()), samples=len(data['samples']), fields=len(data['fields']),
+                duration_s=data['samples'][-1]['t'], sha256=data['sha256'])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('session', nargs='?', type=Path, help='Cartella sessione; predefinita: ultima con campioni')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--all', action='store_true', help='Genera un HTML per ogni sessione con campioni')
     args = parser.parse_args()
+    if args.all:
+        if args.output:
+            parser.error('--output non si usa con --all')
+        failed = False
+        for csv_path in sorted((args.session or ROOT / 'logs/realtime').glob('*/samples.csv')):
+            try:
+                with csv_path.open(encoding='utf-8-sig') as stream:
+                    if next(csv.DictReader(stream), None) is None:
+                        continue
+                print(json.dumps(write_report(csv_path.parent), ensure_ascii=False))
+            except (OSError, ValueError, KeyError) as exc:
+                print(f'Errore report {csv_path.parent}: {exc}')
+                failed = True
+        return 1 if failed else 0
     session = args.session
     if session is None:
         for candidate in sorted((ROOT / 'logs/realtime').glob('*/samples.csv'), reverse=True):
@@ -70,13 +104,9 @@ def main():
                     break
     if session is None:
         parser.error('Nessuna sessione con campioni disponibile')
-    data = load_session(session.resolve())
-    output = args.output or ROOT / 'logs/charts' / (session.name + '.html')
-    template = Path(__file__).with_name('ms42_plot_template.html').read_text(encoding='utf-8')
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(template.replace('__DATA_JSON__', json.dumps(data, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c')), encoding='utf-8')
-    print(json.dumps(dict(output=str(output.resolve()), samples=len(data['samples']), fields=len(data['fields']), duration_s=data['samples'][-1]['t'], sha256=data['sha256']), indent=2))
+    print(json.dumps(write_report(session, args.output), indent=2))
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

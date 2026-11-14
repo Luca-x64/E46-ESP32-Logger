@@ -1,6 +1,14 @@
 # Stato ed evidenze
 
-Documento aggiornato al 13 novembre 2026; ultima prova hardware: guida dell'utente, 928 campioni tra le 21:18:54 e le 21:34:28 locali. Test software e riscontri hardware sono distinti nelle sezioni sotto.
+Documento aggiornato al 14 novembre 2026; ultima prova hardware: guida dell'utente, 928 campioni tra le 21:18:54 e le 21:34:28 locali. Test software e riscontri hardware sono distinti nelle sezioni sotto.
+
+## Monitor Linux e report dei viaggi, 14 novembre
+
+Il monitor PC ora supporta tastiera non bloccante Windows/POSIX, ripristino del terminale e launcher `Apri-monitor-MS42.sh`. Su Linux la seriale va scelta con `--port`; `--list-ports` elenca i dispositivi senza aprirli. Installazione e permessi EndeavourOS sono nella [guida](GUIDA_UTENTE.md#avvio-su-linux--endeavouros).
+
+Ogni chiusura di una sessione con campioni genera automaticamente un HTML autonomo, anche dopo errori di collegamento. In `logs/charts/` gli HTML non sono più ignorati da Git. Il report incorpora misure, timestamp, frame grezzi, motivi della stima marcia e metadati; non richiede JSON/CSV esterni né rete. CSV e log restano locali. La generazione avviene dopo STOP e chiusura seriale; eventuali errori del report vengono segnalati senza perdere la registrazione. Una terminazione forzata richiede il recupero manuale con `scripts/ms42_plot.py --all`.
+
+Rigenerato il report della sessione `20261113T201851.107975Z-74af77`: 928 campioni, 23 misure, 934,12 secondi fra primo e ultimo campione. **Verifiche offline su Windows:** 8 suite CTest superate; 66 test Python, 65 superati e uno POSIX reale saltato; sintassi Bash, avvio demo da una cartella diversa e controlli JavaScript dei grafici, filtri ed esportazione JSON superati. Test aggiunti per report automatici, sessioni vuote/distinte, errori, conservazione STOP, escaping dei dati e lettura del solo HTML dopo rimozione dei sorgenti; percorso Linux completo verificato con terminale e seriale simulati. **Nessun upload o accesso alla seriale reale. Avvio su EndeavourOS, terminale POSIX reale e collegamento USB Linux ancora da collaudare sul PC Linux.**
 
 ## Identità e percorso scelto
 

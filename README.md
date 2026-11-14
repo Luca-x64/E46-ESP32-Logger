@@ -15,6 +15,12 @@ Il monitor MS42 supporta letture esplicite e modalità continua LIVE. Ultima pro
 | [FTDI](docs/FTDI_BACKEND.md) | Trasporto USB e riconnessione |
 | [DS2](docs/MS42_DS2_PROBE.md) · [Decoder](docs/MS42_ANALOG_DECODING.md) · [Monitor](docs/MS42_MONITOR.md) | Contratti dei tre livelli MS42 |
 
+## Avvio PC e report dei viaggi
+
+Su EndeavourOS: `sudo pacman -Syu --needed python python-pyserial`, poi `bash Apri-monitor-MS42.sh --list-ports` e `bash Apri-monitor-MS42.sh --port /dev/ttyACM0` con la porta rilevata. Su Windows resta `Apri-monitor-MS42.cmd`. [Installazione, permessi e build Linux](docs/GUIDA_UTENTE.md#avvio-su-linux--endeavouros).
+
+Ogni sessione con campioni produce alla chiusura un HTML autonomo in `logs/charts/`, incluso nei file versionabili con Git: dati, grafici e metadati sono incorporati, senza bisogno del JSON o CSV originale. `python3 scripts/ms42_plot.py --all` rigenera i report dei viaggi già registrati. [Dettagli](docs/GUIDA_UTENTE.md#grafico-dei-log-con-misure-selezionabili).
+
 ## Test offline
 
 Su Windows con Visual Studio C++ Build Tools, componente CMake e Python 3:
@@ -34,6 +40,7 @@ Pagine, ordine, layout e cablaggio sono in [config/display.json](config/display.
 - `tests/`: test automatici, mock USB e fixture minime riproducibili.
 - `docs/evidenze/`: catture e validazioni hardware storiche in JSON.
 - `logs/realtime/`: registrazione automatica del monitor PC, una cartella per sessione; catture locali escluse da Git.
+- `logs/charts/`: report HTML autonomi dei viaggi, conservati in Git; esportazioni e file di servizio restano locali.
 - `logs/reference/`: sei log storici rappresentativi; i rapporti hardware restano in `docs/evidenze/`.
 - `Photo/`: tutte le immagini del progetto, con nomi descrittivi; include [ruote e rapporti](Photo/e46-rapporti-cambio-differenziale-ruote-16-17.jpg), foto della scheda e schemi.
 

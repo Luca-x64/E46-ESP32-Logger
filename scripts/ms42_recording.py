@@ -55,6 +55,8 @@ class RealtimeLog:
         self.started = time.monotonic()
         self.error = None
         self.closed = False
+        self.report = None
+        self.report_error = None
         self.samples = self.rejected = self.rx_bytes = self.epoch = 0
         self.pending = b''
         self.discard_line = False
@@ -201,6 +203,18 @@ class RealtimeLog:
                 except OSError as exc:
                     self.error = self.error or str(exc)
             self.closed = True
+        if self.samples:
+            # Import after recording has finished; plotting reuses this module's decoder.
+            try:
+                from ms42_plot import write_report
+                output = (DEFAULT_LOG_DIR.parent / 'charts' / (self.directory.name + '.html')
+                          if self.directory.parent.resolve() == DEFAULT_LOG_DIR.resolve()
+                          else self.directory / 'report.html')
+                self.report = Path(write_report(self.directory, output)['output'])
+            except Exception as exc:
+                # Report failure must not hide the acquisition/STOP outcome.
+                self.report_error = str(exc)
+
 
 
 def send_command(port, command, recorder=None):

@@ -29,6 +29,46 @@ Dalla cartella progetto, lo [script](../scripts/usb-host-probe.ps1) usa `.tools/
 
 Per caricare aggiungere `-Upload -Port COM5`. `-RestoreMain` seleziona il main predefinito. Le opzioni `-RestoreMain`, `-EnumerationOnly`, `-Ms42Read`, `-Ms42Monitor` e `-DigitDemo` sono mutuamente esclusive. Chiudere i monitor che occupano COM5 prima dell'upload. COM5 è la porta osservata nella sessione, non un identificativo universale. La demo sostituisce temporaneamente il monitor MS42: per ripristinarlo caricare con `-Ms42Monitor -Upload -Port COM5`.
 
+## Avvio su Linux / EndeavourOS
+
+Il monitor supporta terminali Windows e Linux: L/S/Q, N/Spazio e Ctrl+C funzionano senza premere Invio. Su Linux viene ripristinata la configurazione del terminale all'uscita. Usare un terminale abbastanza grande per il riepilogo (circa 110 colonne e 45 righe).
+
+Su EndeavourOS / Arch installare Python e pySerial:
+
+```bash
+sudo pacman -Syu --needed python python-pyserial
+python3 -m serial.tools.list_ports -v
+```
+
+Dalla cartella del progetto:
+
+```bash
+bash Apri-monitor-MS42.sh --demo --once
+bash Apri-monitor-MS42.sh --list-ports
+bash Apri-monitor-MS42.sh --port /dev/ttyACM0
+```
+
+Sostituire `/dev/ttyACM0` con la porta del bridge USB-UART dell'ESP32 elencata sul proprio PC (può essere `/dev/ttyUSB0` o un percorso stabile sotto `/dev/serial/by-id/`). La porta va indicata esplicitamente su Linux. Il launcher trova i file anche se avviato da un'altra cartella; `PYTHON` permette di scegliere un interprete diverso. Non collega direttamente il PC al cavo FTDI della vettura: resta il monitor dell'ESP32. L'apertura è passiva, L avvia le letture e Q/Ctrl+C invia STOP, chiude la seriale e genera il report.
+
+Se la porta segnala permessi insufficienti, controllare `ls -l /dev/ttyACM0`. Su Arch il gruppo tipico è `uucp`; se è quello indicato, aggiungere il proprio utente e uscire/rientrare nella sessione desktop:
+
+```bash
+sudo usermod -aG uucp "$USER"
+```
+
+Riferimenti: [pacchetto pySerial Arch](https://archlinux.org/packages/extra/any/python-pyserial/), [permessi seriali e regole udev PlatformIO](https://docs.platformio.org/en/stable/core/installation/udev-rules.html).
+
+Per compilare anche il firmware su Linux, usare un ambiente separato da quello Windows:
+
+```bash
+sudo pacman -Syu --needed python-pip
+python3 -m venv .tools/venv-linux
+.tools/venv-linux/bin/python -m pip install platformio
+.tools/venv-linux/bin/pio run -e esp32s3-ms42-monitor
+```
+
+Per l'upload, chiudere il monitor e aggiungere `-t upload --upload-port /dev/ttyACM0` al comando `pio run`. Per i test host installare `base-devel cmake`, quindi usare i comandi CMake della sezione test. Le build e gli strumenti restano nelle cartelle locali già escluse da Git.
+
 ## Console dei probe
 
 Porta COM, 115200 baud. `u` richiede lo stato; controllare modalità, `devices`, `opened`, VID/PID e, quando attivo, `FTDI_STATUS ready`. In enumerazione deve comparire:
@@ -163,6 +203,8 @@ Il **5161BS** ha invece già il driver GPIO: mostra 1–5 o `-`, indipendentemen
 
 Prima del 13 novembre, `Apri-monitor-MS42.cmd` apriva una dashboard che mostrava i dati ma **non li salvava**. Soltanto lo script separato `ms42_live_capture.py` registrava le sessioni: per questo avviare il monitor durante la prova su strada non ha prodotto un log recuperabile.
 
+Ogni viaggio corrisponde a una sessione del monitor: aprirlo prima del viaggio e uscire con Q alla fine. Più cicli L/S nella stessa apertura appartengono allo stesso report.
+
 Ora ogni apertura reale crea automaticamente una cartella univoca in `logs/realtime/`, con data e ora UTC nel nome. Non occorre avviare un secondo programma. La raccolta dei byte parte all'apertura della COM; **L** avvia le letture dell'auto. La demo non apre la seriale e non crea log. L'opzione `--log-dir` cambia la destinazione.
 
 | File della sessione | Contenuto |
@@ -179,6 +221,20 @@ I file vengono aggiornati e scaricati dai buffer del processo durante l'acquisiz
 La pulizia del 13 novembre ha conservato sei catture in `logs/reference/` e rimosso 37 vecchi log di build/upload, attese senza dati o verifiche ridondanti. I 14 rapporti hardware in `docs/evidenze/` restano invariati; i loro percorsi interni sono quelli originali. Le sessioni realtime future non vengono cancellate automaticamente.
 
 ## Grafico dei log con misure selezionabili
+
+Alla chiusura del monitor o della cattura temporizzata, ogni sessione con almeno un campione valido genera automaticamente `logs/charts/NOME_SESSIONE.html`. Le aperture senza campioni non producono report. Anche un'uscita con errore di collegamento tenta il report dei campioni già salvati, conservando nei metadati l'esito STOP e l'eventuale errore. Un errore nella generazione viene segnalato e non elimina CSV/log.
+
+Gli HTML in `logs/charts/` sono inclusi in Git; aggiungere e committare i nuovi report con `git add logs/charts/*.html` insieme al normale salvataggio del progetto. Non avvengono commit o push automatici durante l'acquisizione. CSV, JSON, log grezzi ed esportazioni SVG/PNG restano locali. Con `--log-dir` personalizzato il report automatico viene scritto nella singola sessione come `report.html`.
+
+**L'HTML è autonomo:** contiene tutte le misure, timestamp, frame grezzi, motivi della stima marcia e metadati della sessione, oltre a stile e JavaScript. Basta copiare il solo HTML su un altro PC e aprirlo nel browser, anche senza rete, CSV o JSON. L'esportazione JSON dal pulsante è facoltativa. I file originali servono soltanto per rigenerare un report.
+
+Dopo una chiusura forzata, oppure per creare gli HTML dei viaggi precedenti, eseguire (su Windows sostituire `python3` con `.\.tools\venv\Scripts\python.exe`):
+
+```bash
+python3 scripts/ms42_plot.py --all
+```
+
+Il comando salta le sessioni vuote e segnala gli errori continuando con le altre. Ogni report viene sostituito solo dopo aver completato validazione e scrittura. `--all CARTELLA_LOG` cerca le sessioni in una cartella alternativa.
 
 Per generare un grafico offline dell'ultima sessione con campioni:
 
