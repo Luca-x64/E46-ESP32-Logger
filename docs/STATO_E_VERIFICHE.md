@@ -45,6 +45,34 @@ La v3 recupera **70 campioni**, senza perdere o cambiare le 532 assegnazioni del
 
 Build monitor riuscita: RAM 20964 byte, programma 336273 byte, SHA256 `5df651c26478fdee69135d2bd8eb361d0ec14e381c888aed34fc495910d075e6`. **Al termine della verifica del 13 novembre non era stata caricata.** Il 14 novembre la v3 viene ricompilata e caricata, come indicato sotto. Resta necessaria una nuova prova annotata per verificare digit/CMD, accelerazione, rilascio e cambiata.
 
+## Correzione v4 delle perdite in accelerazione, 14 novembre: non caricata
+
+L'utente segnala un miglioramento con la v3, ma ancora scomparse della marcia accelerando. Analizzati i due report del 14 novembre, 207 e 914 campioni; il replay v3 riproduce tutte le stime registrate. Alcuni vuoti seguono aumenti RPM oltre il limite del 20%; altri rimangono appena fuori dalla fascia del tracker anche usando i giri precedenti. Sono osservazioni compatibili con un disallineamento temporale RPM/velocità, non una misura della latenza e non una prova che la frizione fosse sempre innestata.
+
+Implementata `acceleration_tracking_v4` in C++ e Python. Mantiene ruote, rapporti, soglie e conferme v3. Solo se il tracker ordinario non trova alcun rapporto, una marcia già mostrata nel campione precedente può usare lo storico con incremento RPM massimo 35% e velocità strettamente crescente, entro 1,5 s. Può risalire di un ulteriore campione solo se anche quello mostrava la stessa marcia, i giri crescono nei due passaggi (massimo 35% ciascuno, 50% totale), la velocità precedente non diminuisce e lo storico totale resta entro 2,5 s. L'intervallo deve corrispondere esclusivamente alla marcia già confermata; non permette nuove acquisizioni. Motivo CSV: `tracking_acceleration`.
+
+Inoltre, negli aumenti RPM fra 20% e 35% con velocità non in calo, l'intervallo esteso può soltanto **rifiutare un'acquisizione ambigua**: evita che il ritardo della velocità faccia apparire una marcia inferiore in alcuni casi simulati di quarta/quinta. Nessun riempimento a tempo dei vuoti. Restano reset, invalidazione, controllo duplicati e riconferma al cambio rapporto. Nessun nuovo polling ECU.
+
+| Replay | Campioni totali | Marcia disponibile v3 | v4 | Recuperati |
+|---|---:|---:|---:|---:|
+| 14 novembre, 09:54 locali | 207 | 125 | 128 | 3 |
+| 14 novembre, 10:15 locali | 914 | 472 | 478 | 6 |
+| 13 novembre, regressione | 928 | 602 | 616 | 14 |
+
+Nessuna assegnazione precedente persa o cambiata nei tre replay. Nei due viaggi nuovi, con pedale oltre 10%, disponibilità 32→33/47 e 57→61/76. C++ e Python coincidono su tutti i 2049 campioni. **Disponibilità non significa accuratezza:** mancano etichette indipendenti di marcia/frizione; i due log nuovi hanno guidato la modifica, il vecchio è solo una regressione. L'estensione dello storico può conservare brevemente una stima durante un disaccoppiamento non distinguibile dai soli RPM/velocità; non elimina tutti i vuoti e richiede una nuova prova annotata.
+
+Modello sintetico aggiuntivo separato: 540 campioni con marcia costante nota, tutte e cinque le marce, velocità quantizzata, aumenti RPM 10/20/30/34% per campione e ritardo velocità zero/mezzo/un campione. La v3 assegna 395 campioni, 8 errati; la v4 ne assegna 388, zero errati in questo modello. Queste prove non certificano cambiata o slittamento reali. I test precedenti su accelerazioni moderate restano attivi. Otto suite CTest superate, 72 test Python (uno POSIX reale saltato su Windows). Coperti anche mancata acquisizione con storico allargato, velocità ferma/in calo, salto RPM, tempi fuori limite, duplicati, reset e rollover MCU.
+
+Build `esp32s3-ms42-monitor` v4 riuscita: RAM 20996 byte, programma 337309 byte, file firmware 337680 byte; SHA256 `4db71d401bd568135d26c5841f4fc0ac4f085ea0b27a9c465c65d71873089560`. Controlli C++ display/pulsante/marcia: 752 superati. **Build non caricata.**
+
+[Rapporto riproducibile con hash degli HTML e campioni recuperati](evidenze/ms42-marce-strada-2026-11-14.json). I tre HTML originali restano invariati. Per ripetere dopo la build host:
+
+```powershell
+.\.tools\venv\Scripts\python.exe scripts/ms42_gear_replay.py --cpp build/host-msvc/display_ui_tests.exe --output docs/evidenze/ms42-marce-strada-2026-11-14.json
+```
+
+Lo script confronta la v3 dal commit locale `9cb9a42` con il codice corrente. Su Linux usare `python3` e `--cpp build/host/display_ui_tests`. **La scheda mantiene la v3 caricata e verificata sotto; nessuna COM aperta durante questo sviluppo.** La dashboard mostra ancora la stima MCU; il registratore PC usa v4 per le nuove sessioni e ne salva la versione nei metadati.
+
 ## Firmware effettivamente caricato
 
 **Build corrente: `esp32s3-ms42-monitor` con stima marcia `tracking_hysteresis_v3`, digit e pulsante GPIO4, caricata il 14 novembre 2026 su COM5.** Compilazione riuscita: RAM 20964 byte, programma 336273 byte, file firmware 336640 byte. SHA256 `f9503d20abe26d7d962cd2842c6665f22d597082e1a9318079fbb2d34f32ef77`. Esptool ha identificato ESP32-S3 revisione v0.2, scritto bootloader/partizioni/applicazione e verificato gli hash; riavvio finale riuscito.

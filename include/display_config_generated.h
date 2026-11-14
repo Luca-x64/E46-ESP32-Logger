@@ -47,5 +47,8 @@ inline constexpr unsigned maxReacquireMs=2500;
 inline constexpr unsigned minRpm=600, minSpeed=5, confirmations=2;
 inline constexpr double speedResolution=1.0, maxAccelFraction=0.2;
 inline constexpr unsigned maxAccelHistoryMs=1500;
+inline constexpr double trackingMaxAccelFraction=0.35;
+inline constexpr double trackingMaxTotalAccelFraction=0.5;
+inline constexpr unsigned trackingMaxHistoryMs=2500;
 inline constexpr unsigned minSampleMs=500, maxSampleMs=2500;
 } // namespace DisplayConfig

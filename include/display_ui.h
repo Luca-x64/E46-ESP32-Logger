@@ -28,18 +28,31 @@ class GearEstimator {
  bool seen_=false;
  bool previousValid_=false;
  double previousRpm_=0,previousSpeed_=0;
+ bool olderValid_=false;
+ double olderRpm_=0,olderSpeed_=0;
+ uint32_t olderAt_=0;
+ unsigned olderGear_=0;
  unsigned candidate_=0,count_=0,gear_=0;
  unsigned tracked_=0,misses_=0;
  uint32_t acceptedAt_=0;
  void clearTracking(){tracked_=misses_=0;}
 public:
- void reset(){seen_=previousValid_=false;candidate_=count_=gear_=0;clearTracking();}
+ void reset(){seen_=previousValid_=olderValid_=false;candidate_=count_=gear_=0;clearTracking();}
  unsigned update(double rpm,double speed,uint32_t sampleId,uint32_t at) {
   using namespace DisplayConfig;
   if(seen_ && sampleId==lastId_)return gear_;
   const uint32_t step=uint32_t(at-lastAt_);
   if(seen_ && (step<minSampleMs || step>maxSampleMs)){candidate_=count_=0;clearTracking();}
   if(tracked_ && uint32_t(at-acceptedAt_)>maxReacquireMs)clearTracking();
+  const unsigned previousGear=gear_;
+  const double oldRpm=previousRpm_,oldSpeed=previousSpeed_;
+  const uint32_t oldAt=lastAt_;
+  const bool previousValid=previousValid_;
+  const double anchorRpm=olderRpm_,anchorSpeed=olderSpeed_;
+  const uint32_t anchorAt=olderAt_;
+  const unsigned anchorGear=olderGear_;
+  const bool anchorValid=olderValid_;
+  olderValid_=previousValid_;olderRpm_=oldRpm;olderSpeed_=oldSpeed;olderAt_=oldAt;olderGear_=previousGear;
   seen_=true;lastId_=sampleId;lastAt_=at;gear_=0;
   if(!std::isfinite(rpm) || !std::isfinite(speed) || rpm<minRpm || speed<minSpeed){previousValid_=false;candidate_=count_=0;clearTracking();return 0;}
   // Bounded uncertainty for delayed speed during moderate acceleration.
@@ -54,6 +67,14 @@ public:
   unsigned match=0,matches=0;
   for(unsigned i=0;i<std::size(ratios);++i)
    if(lowRpm*speedPerRpm/ratios[i]<=speed+allowance && rpm*speedPerRpm/ratios[i]>=speed-allowance){match=i+1;++matches;}
+  // Expanded interval is only an ambiguity veto for acquisition.
+  if(previousValid && step>=minSampleMs && step<=maxAccelHistoryMs &&
+     oldRpm*(1+maxAccelFraction)<rpm && rpm<=oldRpm*(1+trackingMaxAccelFraction) && speed>=oldSpeed){
+   unsigned rapidMatches=0;
+   for(unsigned i=0;i<std::size(ratios);++i)
+    if(oldRpm*speedPerRpm/ratios[i]<=speed+allowance && rpm*speedPerRpm/ratios[i]>=speed-allowance)++rapidMatches;
+   if(rapidMatches>1)matches=rapidMatches;
+  }
   if(matches>1 || (matches==1 && match!=tracked_))clearTracking();
   if(tracked_){
    const double trackingAllowance=trackingTolerance*speed+speedResolution;
@@ -63,6 +84,25 @@ public:
    if(trackingMatches>1){clearTracking();candidate_=count_=0;return 0;}
    if(trackingMatches==1 && trackingMatch==tracked_){
     gear_=candidate_=tracked_;count_=confirmations;acceptedAt_=at;misses_=0;return gear_;
+   }
+   // Fallback only after the original tracker has no match. No new acquisition,
+   // no ambiguity resolution, and no extension for flat/falling road speed.
+   double trackingLowRpm=lowRpm;
+   if(previousValid && previousGear==tracked_ && step>=minSampleMs && step<=maxAccelHistoryMs &&
+      oldRpm<rpm && rpm<=oldRpm*(1+trackingMaxAccelFraction) && speed>oldSpeed){
+    trackingLowRpm=std::fmin(trackingLowRpm,oldRpm);
+    if(anchorValid && anchorGear==tracked_ && anchorRpm<oldRpm && oldRpm<=anchorRpm*(1+trackingMaxAccelFraction) &&
+       anchorSpeed<=oldSpeed && uint32_t(oldAt-anchorAt)>=minSampleMs && uint32_t(oldAt-anchorAt)<=maxAccelHistoryMs &&
+       uint32_t(at-anchorAt)<=trackingMaxHistoryMs && rpm<=anchorRpm*(1+trackingMaxTotalAccelFraction))
+     trackingLowRpm=std::fmin(trackingLowRpm,anchorRpm);
+   }
+   if(trackingMatches==0 && trackingLowRpm<lowRpm){
+    unsigned accelMatch=0,accelMatches=0;
+    for(unsigned i=0;i<std::size(ratios);++i)
+     if(trackingLowRpm*speedPerRpm/ratios[i]<=speed+trackingAllowance && rpm*speedPerRpm/ratios[i]>=speed-trackingAllowance){accelMatch=i+1;++accelMatches;}
+    if(accelMatches==1 && accelMatch==tracked_){
+     gear_=candidate_=tracked_;count_=confirmations;acceptedAt_=at;misses_=0;return gear_;
+    }
    }
   }
   if(matches!=1){candidate_=count_=0;if(++misses_>1)clearTracking();return 0;}

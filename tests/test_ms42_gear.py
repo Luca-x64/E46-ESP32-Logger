@@ -172,6 +172,74 @@ class GearTests(unittest.TestCase):
         self.assertIsNone(estimator.update(2306, 27, 4, 2))
         self.assertEqual(estimator.reason, 'ratio_mismatch')
 
+    def test_fast_acceleration_retains_only_confirmed_gear(self):
+        e = GearEstimator()
+        self.assertIsNone(e.update(2000, 16, 0, 0))
+        self.assertEqual(e.update(2000, 16, 1, 1), 1)
+        self.assertEqual(e.update(2600, 17, 2, 2), 1)
+        self.assertEqual(e.reason, 'tracking_acceleration')
+        self.assertIsNone(e.update(1300, 18, 3, 3))  # Changed ratio still needs confirmation.
+        self.assertEqual(e.update(1300, 18, 4, 4), 2)
+        e.reset()
+        self.assertIsNone(e.update(2000, 16, 0, 0))
+        self.assertIsNone(e.update(2600, 17, 1, 1))  # No confirmed gear: cannot use wider history.
+
+    def test_two_sample_history_recovers_road_second_without_inventing_new_gear(self):
+        # Nov-14 ratio-based regression, not independently labelled ground truth.
+        e = GearEstimator()
+        for i, (rpm, speed, expected) in enumerate([(1200,16,None), (1266,16,2), (1433,16,2), (1680,17,2)]):
+            self.assertEqual(e.update(rpm, speed, i, i), expected)
+        self.assertEqual(e.reason, 'tracking_acceleration')
+
+    def test_fast_tracking_rejects_flat_speed_rpm_jumps_and_invalid_history(self):
+        for rpm, speed, when in [(2600,16,2), (2600,15,2), (2800,17,2), (2600,17,4), (2600,17,1.1)]:
+            e = GearEstimator()
+            e.update(2000,16,0,0)
+            e.update(2000,16,1,1)
+            self.assertIsNone(e.update(rpm,speed,2,when))
+        e = GearEstimator()
+        e.update(2000,16,0,0)
+        e.update(2000,16,1,1)
+        e.update(0,0,2,1.5)
+        self.assertIsNone(e.update(2600,17,3,2))
+        e.reset()
+        self.assertIsNone(e.update(2600,17,4,3))
+
+    def test_two_sample_history_requires_two_confirmed_points_and_time_bound(self):
+        for times in [(0,1,2), (0,1.4,2.8)]:
+            e = GearEstimator()
+            if times == (0,1,2):
+                points = [(1266,16), (1433,16), (1680,17)]  # Only last point confirmed.
+            else:
+                e.update(1200,16,99,-1)
+                points = [(1266,16), (1433,16), (1680,17)]
+            for i, ((rpm,speed),when) in enumerate(zip(points,times)):
+                result=e.update(rpm,speed,i,when)
+            self.assertIsNone(result)
+
+    def test_fast_acceleration_history_repetition_does_not_extend_anchor(self):
+        e = GearEstimator()
+        e.update(1200,16,0,0)
+        e.update(1266,16,1,1)
+        e.update(1433,16,2,2)
+        self.assertEqual(e.update(1433,16,2,2.8),2)
+        self.assertEqual(e.update(1680,17,3,3),2)
+
+    def test_rapid_acceleration_with_delay_never_claims_lower_gear_in_model(self):
+        # Independent known-gear model, including ambiguous 4th/5th. Unknown is
+        # allowed; correct availability is not a statement about road accuracy.
+        for gear,ratio in enumerate(GEAR_RATIOS,1):
+            for rate in (.10,.20,.30,.34):
+                for lag in (0,.5,1):
+                    e=GearEstimator()
+                    rpms=[1500]*3+[1500*(1+rate)**i for i in range(1,4)]
+                    rpms += [rpms[-1]]*3
+                    for i,rpm in enumerate(rpms):
+                        delayed=(1-lag)*rpm+lag*rpms[max(0,i-1)]
+                        speed=round(delayed*60*e.circumference_mm/(ratio*DIFFERENTIAL_RATIO*1e6))
+                        actual=e.update(rpm,speed,i,i)
+                        self.assertIn(actual,(None,gear),(gear,rate,lag,i,rpm,speed))
+
     def test_both_wheel_diameters_are_preserved_and_seventeen_is_default(self):
         estimator = GearEstimator()
         self.assertEqual(estimator.wheel_diameter_mm, 634.3)

@@ -24,6 +24,11 @@ MAX_ACCEL_RPM_FRACTION = .20
 # gear with this wider band. One rejected sample may be bridged, but stays blank.
 TRACKING_TOLERANCE = .10
 MAX_REACQUIRE_GAP_S = 2.5
+# Extra history is only a fallback for an already displayed gear while road
+# speed increases. These are uncertainty bounds, not a measured ECU latency.
+TRACKING_MAX_ACCEL_FRACTION = .35
+TRACKING_MAX_TOTAL_ACCEL_FRACTION = .50
+TRACKING_MAX_HISTORY_S = 2.5
 
 
 class GearEstimator:
@@ -44,12 +49,15 @@ class GearEstimator:
                     relative_tolerance=RELATIVE_TOLERANCE,
                     confirm_samples=CONFIRM_SAMPLES,
                     min_sample_step_s=MIN_SAMPLE_STEP_S, max_sample_gap_s=MAX_SAMPLE_GAP_S,
-                    algorithm='tracking_hysteresis_v3',
+                    algorithm='acceleration_tracking_v4',
                     speed_resolution_kph=SPEED_RESOLUTION_KPH,
                     max_accel_history_s=MAX_ACCEL_HISTORY_S,
                     max_accel_rpm_fraction=MAX_ACCEL_RPM_FRACTION,
                     tracking_tolerance=TRACKING_TOLERANCE,
                     max_reacquire_gap_s=MAX_REACQUIRE_GAP_S,
+                    tracking_max_accel_fraction=TRACKING_MAX_ACCEL_FRACTION,
+                    tracking_max_total_accel_fraction=TRACKING_MAX_TOTAL_ACCEL_FRACTION,
+                    tracking_max_history_s=TRACKING_MAX_HISTORY_S,
                     interpretation='estimated_unvalidated; cannot identify neutral, clutch or reverse')
 
     def reset(self):
@@ -57,7 +65,7 @@ class GearEstimator:
         self.gear = self.candidate = None
         self.count = 0
         self.reason = 'unavailable'
-        self.previous = None
+        self.previous = self.older = None
         self._clear_tracking()
 
     def _clear_tracking(self):
@@ -70,6 +78,9 @@ class GearEstimator:
             return self.gear
         previous_time = self.last_time
         previous = self.previous
+        older = self.older
+        previous_gear = self.gear
+        self.older = (*previous, previous_gear) if previous is not None else None
         self.previous = None
         self.last_id, self.last_time = sample_id, sample_time
         self.gear = None
@@ -103,6 +114,18 @@ class GearEstimator:
         matches = [gear for gear, ratio in enumerate(GEAR_RATIOS, 1)
                    if low_rpm * speed_per_rpm / ratio <= speed_kph + allowance
                    and rpm * speed_per_rpm / ratio >= speed_kph - allowance]
+        # A rapid RPM rise with delayed speed can mimic a lower gear. Use
+        # the larger interval ONLY as an ambiguity veto, never for acquisition.
+        if previous is not None:
+            old_rpm, old_speed, old_time = previous
+            if (MIN_SAMPLE_STEP_S <= sample_time - old_time <= MAX_ACCEL_HISTORY_S
+                    and old_rpm * (1 + MAX_ACCEL_RPM_FRACTION) < rpm <= old_rpm * (1 + TRACKING_MAX_ACCEL_FRACTION)
+                    and speed_kph >= old_speed):
+                rapid_matches = [gear for gear, ratio in enumerate(GEAR_RATIOS, 1)
+                                 if old_rpm * speed_per_rpm / ratio <= speed_kph + allowance
+                                 and rpm * speed_per_rpm / ratio >= speed_kph - allowance]
+                if len(rapid_matches) > 1:
+                    matches = rapid_matches
         if len(matches) > 1 or (matches and matches[0] != self.tracked):
             self._clear_tracking()
         if self.tracked is not None:
@@ -121,6 +144,34 @@ class GearEstimator:
                 self.reason = 'reacquired' if self.misses else ('estimated' if matches else 'tracking')
                 self.accepted_at, self.misses = sample_time, 0
                 return self.gear
+            # Preserve the original acceptance/ambiguity rules above. Extend
+            # history only if they cannot match ANY gear, never to choose among
+            # ambiguous gears or acquire a different gear.
+            tracking_low_rpm = low_rpm
+            if previous is not None and previous_gear == self.tracked:
+                old_rpm, old_speed, old_time = previous
+                if (MIN_SAMPLE_STEP_S <= sample_time - old_time <= MAX_ACCEL_HISTORY_S
+                        and old_rpm < rpm <= old_rpm * (1 + TRACKING_MAX_ACCEL_FRACTION)
+                        and speed_kph > old_speed):
+                    tracking_low_rpm = min(tracking_low_rpm, old_rpm)
+                    if older is not None:
+                        anchor_rpm, anchor_speed, anchor_time, anchor_gear = older
+                        if (anchor_gear == self.tracked
+                                and anchor_rpm < old_rpm <= anchor_rpm * (1 + TRACKING_MAX_ACCEL_FRACTION)
+                                and anchor_speed <= old_speed
+                                and MIN_SAMPLE_STEP_S <= old_time - anchor_time <= MAX_ACCEL_HISTORY_S
+                                and sample_time - anchor_time <= TRACKING_MAX_HISTORY_S
+                                and rpm <= anchor_rpm * (1 + TRACKING_MAX_TOTAL_ACCEL_FRACTION)):
+                            tracking_low_rpm = min(tracking_low_rpm, anchor_rpm)
+            if not tracking_matches and tracking_low_rpm < low_rpm:
+                accel_matches = [gear for gear, ratio in enumerate(GEAR_RATIOS, 1)
+                                 if tracking_low_rpm * speed_per_rpm / ratio <= speed_kph + tracking_allowance
+                                 and rpm * speed_per_rpm / ratio >= speed_kph - tracking_allowance]
+                if accel_matches == [self.tracked]:
+                    self.gear = self.candidate = self.tracked
+                    self.count, self.reason = CONFIRM_SAMPLES, 'tracking_acceleration'
+                    self.accepted_at, self.misses = sample_time, 0
+                    return self.gear
         if len(matches) != 1:
             self.candidate, self.count = None, 0
             self.reason = 'ambiguous' if matches else 'ratio_mismatch'

@@ -105,6 +105,39 @@ int main(int argc,char** argv){
  CHECK(wrapTracking.update(2000,42,5,0xffffffa0u)==3);
  CHECK(wrapTracking.update(2000,38,6,904)==3);
 
+ GearEstimator rapid;
+ CHECK(rapid.update(2000,16,0,0)==0);CHECK(rapid.update(2000,16,1,1000)==1);
+ CHECK(rapid.update(2600,17,2,2000)==1);
+ CHECK(rapid.update(1300,18,3,3000)==0);CHECK(rapid.update(1300,18,4,4000)==2);
+ rapid.reset();CHECK(rapid.update(2000,16,0,0)==0);CHECK(rapid.update(2600,17,1,1000)==0);
+ for(unsigned scenario=0;scenario<5;++scenario){
+  GearEstimator guard;guard.update(2000,16,0,0);guard.update(2000,16,1,1000);
+  const double rpm[]={2600,2600,2800,2600,2600},speed[]={16,15,17,17,17};
+  const uint32_t time[]={2000,2000,2000,4000,1100};
+  CHECK(guard.update(rpm[scenario],speed[scenario],2,time[scenario])==0);
+ }
+ GearEstimator history;
+ CHECK(history.update(1200,16,0,0)==0);CHECK(history.update(1266,16,1,1000)==2);
+ CHECK(history.update(1433,16,2,2000)==2);CHECK(history.update(1433,16,2,2800)==2);
+ CHECK(history.update(1680,17,3,3000)==2);
+ history.reset();CHECK(history.update(1680,17,4,4000)==0);
+ GearEstimator historyExpired;
+ historyExpired.update(1200,16,0,0);historyExpired.update(1266,16,1,1000);
+ CHECK(historyExpired.update(1433,16,2,2400)==2);CHECK(historyExpired.update(1680,17,3,3800)==0);
+ GearEstimator rapidWrap;
+ rapidWrap.update(2000,16,0,0xfffffc00u);CHECK(rapidWrap.update(2000,16,1,0xffffffe8u)==1);
+ CHECK(rapidWrap.update(2600,17,2,976)==1);
+ for(unsigned g=0;g<5;++g)for(double rate:{.10,.20,.30,.34})for(double lag:{0.,.5,1.}){
+  GearEstimator modelGear;double prev=1500;
+  for(unsigned i=0;i<9;++i){
+   double rpm=1500*std::pow(1+rate,i<3?0:i<6?i-2:3);
+   const double delayed=(1-lag)*rpm+lag*prev;
+   const double speed=std::round(delayed*60*DisplayConfig::circumferenceMm/(DisplayConfig::ratios[g]*DisplayConfig::finalDrive*1000000));
+   const unsigned actual=modelGear.update(rpm,speed,i,i*1000);
+   CHECK(actual==0 || actual==g+1);prev=rpm;
+  }
+ }
+
  Model model;
  for(unsigned i=0;i<12;++i){CHECK(model.index()==i%4);model.next();}
  Ms42::AnalogSnapshot s;s.rpm=2000;s.speedKph=42;s.oilCandidateC=50;s.stftPercent[0]=2.5;s.stftPercent[1]=-3;

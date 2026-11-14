@@ -4,6 +4,8 @@ Lettura dati della BMW E46 320i prerestyling del 2000, 2.0 150 CV M52TUB20 / MS4
 
 Il monitor MS42 supporta letture esplicite e modalità continua LIVE. Ultima prova dell'auto: 928 campioni su strada e STOP, il 13 novembre 2026. **Sulla scheda è caricato il monitor MS42 con digit integrato**, aggiornato il 14 novembre con la stima marcia v3: il CMD mostra la marcia trasmessa dall'ESP32, la stessa del display. Upload e console verificati; il controllo passivo immediatamente successivo ha rilevato FTDI non pronto e nessun dato vettura acquisito. Stato del firmware, prove e limiti sono in [Stato e verifiche](docs/STATO_E_VERIFICHE.md).
 
+La nuova correzione **v4** recupera altri vuoti in accelerazione nei replay dei due viaggi del 14 novembre; verificata offline, ancora da caricare. Risultati e limiti nello stato collegato sopra.
+
 ## Da dove partire
 
 | Documento | Contenuto |

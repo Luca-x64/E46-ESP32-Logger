@@ -121,6 +121,9 @@ def generate_header(config):
         f'inline constexpr unsigned minRpm={gear.MIN_RPM}, minSpeed={gear.MIN_SPEED_KPH}, confirmations={gear.CONFIRM_SAMPLES};',
         f'inline constexpr double speedResolution={gear.SPEED_RESOLUTION_KPH}, maxAccelFraction={gear.MAX_ACCEL_RPM_FRACTION};',
         f'inline constexpr unsigned maxAccelHistoryMs={round(gear.MAX_ACCEL_HISTORY_S * 1000)};',
+        f'inline constexpr double trackingMaxAccelFraction={gear.TRACKING_MAX_ACCEL_FRACTION};',
+        f'inline constexpr double trackingMaxTotalAccelFraction={gear.TRACKING_MAX_TOTAL_ACCEL_FRACTION};',
+        f'inline constexpr unsigned trackingMaxHistoryMs={round(gear.TRACKING_MAX_HISTORY_S * 1000)};',
         f'inline constexpr unsigned minSampleMs={int(gear.MIN_SAMPLE_STEP_S*1000)}, maxSampleMs={int(gear.MAX_SAMPLE_GAP_S*1000)};',
         '} // namespace DisplayConfig', '',
     ])
