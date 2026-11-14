@@ -1,6 +1,6 @@
 # Stato ed evidenze
 
-Documento aggiornato al 14 novembre 2026; ultima prova hardware: guida dell'utente, 928 campioni tra le 21:18:54 e le 21:34:28 locali. Test software e riscontri hardware sono distinti nelle sezioni sotto.
+Documento aggiornato al 14 novembre 2026; upload e controllo passivo del 14 novembre documentati sotto; prova su strada documentata: guida dell'utente, 928 campioni tra le 21:18:54 e le 21:34:28 locali. Test software e riscontri hardware sono distinti nelle sezioni sotto.
 
 ## Monitor Linux e report dei viaggi, 14 novembre
 
@@ -27,7 +27,7 @@ Replay sugli stessi 928 frame: indicazione disponibile in 532 campioni contro 16
 
 Otto suite CTest superate, 46 test Python e 160 controlli C++ display; regressioni su prima lenta, accelerazione reale, cambio rapporto, ambiguità, gap e perdita dello storico. Build `esp32s3-ms42-monitor` riuscita: RAM 20956 byte, programma 335857 byte, SHA256 `49a603b261665d83caae63bfc0ee981c5293cba5fb136553e731e48d0acfaec1`. **Nessun upload, apertura COM o richiesta all'auto durante questa correzione.** Per aggiornare digit e marcia CMD va caricata la nuova build; poi verificare prima, accelerazione, rilascio e cambiata sulla vettura. Il firmware caricato resta quello indicato sotto.
 
-### Ulteriore stabilizzazione: versione v3, non ancora caricata
+### Ulteriore stabilizzazione: versione v3, caricata il 14 novembre
 
 La build più recente implementa `tracking_hysteresis_v3`. L'acquisizione di una nuova marcia conserva il margine 6% + 1 km/h e le due conferme della v2. Solo una marcia già confermata può essere mantenuta entro 10% + 1 km/h, purché nessun altro rapporto sia compatibile con la fascia allargata. Dopo un solo campione senza corrispondenza, lasciato vuoto, lo stesso rapporto può ricomparire subito se nuovamente compatibile entro 2,5 s dall'ultima conferma. Due campioni senza corrispondenza, ambiguità, un nuovo rapporto candidato, scadenza, dati invalidi o disconnessione annullano la memoria. Non viene riempito un campione incompatibile soltanto perché prima si conosceva la marcia.
 
@@ -43,11 +43,17 @@ La v3 recupera **70 campioni**, senza perdere o cambiare le 532 assegnazioni del
 
 **Verifiche:** 8 suite CTest, 51 test Python e 190 controlli C++ display superati. Replay ESP32/Python identico su tutti i 928 frame. Modello sintetico separato: 490 campioni con marcia nota, tutte le cinque marce, velocità intera e ritardo zero/un campione; 472 assegnazioni, nessuna errata nel modello, zero differenze C++/Python. Coperti mantenimento, rifiuto di acquisire con fascia larga, singolo vuoto, due vuoti, scadenza, ambiguità 4ª/5ª e rollover MCU. Risultati aggiunti al [rapporto esistente](evidenze/ms42-marce-strada-2026-11-13.json), sezione `followup_tracking_v3`.
 
-Build monitor riuscita: RAM 20964 byte, programma 336273 byte, SHA256 `5df651c26478fdee69135d2bd8eb361d0ec14e381c888aed34fc495910d075e6`. **Non caricata, nessuna COM aperta e nessuna richiesta all'auto.** Occorrono upload e una nuova prova annotata per verificare digit/CMD, accelerazione, rilascio e cambiata; la build caricata resta quella sotto.
+Build monitor riuscita: RAM 20964 byte, programma 336273 byte, SHA256 `5df651c26478fdee69135d2bd8eb361d0ec14e381c888aed34fc495910d075e6`. **Al termine della verifica del 13 novembre non era stata caricata.** Il 14 novembre la v3 viene ricompilata e caricata, come indicato sotto. Resta necessaria una nuova prova annotata per verificare digit/CMD, accelerazione, rilascio e cambiata.
 
 ## Firmware effettivamente caricato
 
-**Build corrente: monitor MS42 con pulsante GPIO4 abilitato e riepilogo PC completo, 13 novembre 2026, COM5.** SHA256 `b9c9ca4c268fe8ee23f96f75282c0fd71b642412e7be5068bb518b9c2e97ffb0`, configurazione `74943ac9d8d5`; scrittura e hash verificati. Digit invariato, input attivo basso GPIO4/GND con pull-up e debounce 35 ms. Il CMD aperto mostra nella stessa finestra un riepilogo fisso dei 22 valori decodificati, marcia e due LTFT indisponibili, e sotto una pagina comandata dal pulsante/N/Spazio. Nessun nuovo polling: aggiunte solo righe console per campi già presenti nello snapshot.
+**Build corrente: `esp32s3-ms42-monitor` con stima marcia `tracking_hysteresis_v3`, digit e pulsante GPIO4, caricata il 14 novembre 2026 su COM5.** Compilazione riuscita: RAM 20964 byte, programma 336273 byte, file firmware 336640 byte. SHA256 `f9503d20abe26d7d962cd2842c6665f22d597082e1a9318079fbb2d34f32ef77`. Esptool ha identificato ESP32-S3 revisione v0.2, scritto bootloader/partizioni/applicazione e verificato gli hash; riavvio finale riuscito.
+
+Controllo passivo di otto secondi dopo upload, concluso alle 08:53:03 UTC: otto stati MS42, otto `UI_STATE` con configurazione `74943ac9d8d5` e otto stati FTDI. Firmware attivo, ma in quel controllo collegamento veicolo **`disconnected`, `ready=no`**; `reads=0`, `samples=0`, RX/TX/errori zero. Nessun READ/START/LIVE inviato. COM5 chiusa al termine. Questo verifica upload e console, non l'acquisizione dalla vettura o la marcia su strada. [Hash e console del controllo](evidenze/ms42-upload-2026-11-14.txt). Le funzioni Linux/report HTML sono eseguite sul PC e restano indipendenti dalla flash dell'ESP32.
+
+### Build precedente, 13 novembre
+
+**Build precedente: monitor MS42 con pulsante GPIO4 abilitato e riepilogo PC completo, 13 novembre 2026, COM5.** SHA256 `b9c9ca4c268fe8ee23f96f75282c0fd71b642412e7be5068bb518b9c2e97ffb0`, configurazione `74943ac9d8d5`; scrittura e hash verificati. Digit invariato, input attivo basso GPIO4/GND con pull-up e debounce 35 ms. Il CMD aperto mostra nella stessa finestra un riepilogo fisso dei 22 valori decodificati, marcia e due LTFT indisponibili, e sotto una pagina comandata dal pulsante/N/Spazio. Nessun nuovo polling: aggiunte solo righe console per campi già presenti nello snapshot.
 
 Otto suite CTest superate, **42 test Python e 144 controlli C++ display**. Il nuovo test verifica che tutti i campi del riepilogo restino presenti durante il cambio pagina e vengano invalidati al cambio campione/scadenza. Build: 20932 byte RAM e 335653 byte programma. Launcher aperto, sessione in `logs/realtime/20261113T200109.246472Z-614e90`; ricezione di `UI_STATE` con hash corretto, stato disconnected, reads/samples/RX/TX zero. **Durante la cattura iniziale nessuna pressione fisica era stata osservata; successivamente l'utente ha confermato il funzionamento prima senza auto e poi su strada.** La sessione passiva era stata terminata prima della prova dell'utente; nessun comando diagnostico inviato dall'agente. [Esito](evidenze/ms42-pulsante-pagine-2026-11-13.json), [cattura limitata](evidenze/ms42-pulsante-pagine-2026-11-13.txt), [schermata ricostruita dai dati reali](evidenze/ms42-pulsante-pagine-2026-11-13-schermata.txt). La successiva prova su strada è descritta nella sezione precedente; non certifica la calibrazione dei sensori.
 
