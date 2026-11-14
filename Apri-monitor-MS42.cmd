@@ -1,3 +1,4 @@
+
 @echo off
 cd /d "%~dp0"
 title BMW E46 - riepilogo e pagina selezionata
