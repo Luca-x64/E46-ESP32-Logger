@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10161b">
+  <title>E46 Monitor</title>
+  <link rel="stylesheet" href="/ms42.css">
+  <script src="/ms42.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap masthead">
+      <h1>E46 <span>Monitor</span></h1>
+      <nav aria-label="Vista">
+        <button id="show-live" aria-pressed="true">Live</button>
+        <button id="show-trips" aria-pressed="false">Viaggi</button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="live" aria-label="Dati in diretta">
+      <div class="control card">
+        <div><strong id="ecu-state" role="status">Connessione alla scheda…</strong><p id="recording-state"></p><p id="recovery-state"></p></div>
+        <div class="buttons">
+          <button id="start" class="primary" disabled>Avvia</button>
+          <button id="stop" disabled>Stop</button>
+          <button id="retry" disabled>Riprova collegamento</button>
+          <button id="restart" disabled>Riavvia monitor</button>
+        </div>
+      </div>
+      <p id="command-state" class="message" role="status" hidden></p>
+      <div class="instruments" id="instruments"></div>
+      <section class="card thermal" aria-labelledby="thermal-title">
+        <div class="heading"><h2 id="thermal-title">Temperature</h2><span>Ultimi 10 minuti</span></div>
+        <div class="measurements temperatures" id="temperatures"></div>
+        <div class="chart">
+          <canvas id="live-chart" role="img" aria-label="Grafico di olio, acqua motore e uscita radiatore"></canvas>
+          <p class="chart-empty" id="live-empty">In attesa di campioni</p>
+        </div>
+        <div class="legend" id="live-legend"></div>
+      </section>
+      <div id="pages" class="pages"></div>
+      <details class="card details">
+        <summary>Diagnostica del collegamento</summary>
+        <dl id="diagnostics"></dl>
+      </details>
+    </section>
+    <section id="trips" aria-labelledby="trips-title" hidden>
+      <section class="card archive">
+        <h2 id="trips-title">Viaggi salvati</h2>
+        <p id="storage"></p>
+        <p id="retention"></p>
+        <p id="archive-state" role="status"></p>
+        <ul id="trip-list"></ul>
+        <button id="more-trips" hidden>Mostra altri viaggi</button>
+      </section>
+      <section id="trip-detail" class="card thermal" aria-labelledby="trip-title" hidden>
+        <div class="heading"><h2 id="trip-title"></h2><span id="trip-summary"></span></div>
+        <p id="trip-state" role="status"></p>
+        <div class="chart">
+          <canvas id="trip-chart" role="img" aria-label="Grafico delle temperature del viaggio"></canvas>
+        </div>
+        <div class="legend" id="trip-legend"></div>
+        <div class="buttons downloads">
+          <button id="csv" disabled>Scarica CSV</button>
+          <button id="report" disabled>Scarica report HTML</button>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
+

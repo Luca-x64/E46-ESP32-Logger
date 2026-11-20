@@ -2,7 +2,7 @@
 #pragma once
 #include <cstddef>
 namespace DisplayConfig {
-inline constexpr const char* id="74943ac9d8d5";
+inline constexpr const char* id="02aba6c18e22";
 inline constexpr int buttonPin=4;
 inline constexpr unsigned debounceMs=35;
 inline constexpr bool digitEnabled=true, commonAnode=true;
@@ -13,7 +13,7 @@ inline constexpr Field fields[]={{"rpm","Giri motore","rpm",0,""},
 {"speed_kph","Velocita","km/h",0,""},
 {"gear","Marcia stimata","",0,""},
 {"oil_candidate_c","Temperatura olio","C",1,"non validata"},
-{"coolant_c","Temperatura acqua","C",2,""},
+{"coolant_c","Acqua motore","C",2,""},
 {"intake_c","Aria aspirata","C",1,""},
 {"battery_v","Tensione ECU","V",2,""},
 {"maf_g_s","Portata aria MAF","g/s",3,""},
@@ -21,7 +21,7 @@ inline constexpr Field fields[]={{"rpm","Giri motore","rpm",0,""},
 {"ltft_b1_pct","LTFT B1","%",2,"non disponibile in MS42"},
 {"stft_b2_pct","STFT B2","%",2,""},
 {"ltft_b2_pct","LTFT B2","%",2,"non disponibile in MS42"},
-{"radiator_candidate_c","Radiatore","C",1,"non validata"},
+{"radiator_candidate_c","Acqua uscita radiatore","C",1,"non validata"},
 {"pedal_pct","Pedale","%",1,""},
 {"throttle_pct","Farfalla","%",1,""},
 {"ignition_deg","Anticipo","deg",1,""},
@@ -35,7 +35,7 @@ inline constexpr Field fields[]={{"rpm","Giri motore","rpm",0,""},
 {"heater_post_b2_pct","Risc. post B2","%",1,""},
 {"fan_raw","Ventola raw","",0,"valore grezzo"}};
 struct Page {const char *id,*title,*layout; unsigned fields[8]; std::size_t count;};
-inline constexpr Page pages[]={{"temperature","Temperature","rows",{3,4,5},3},
+inline constexpr Page pages[]={{"temperature","Temperature","rows",{3,4,12,5},4},
 {"olio_marcia","Olio e marcia","rows",{3,2},2},
 {"carburazione","Correzioni carburazione","grid",{8,9,10,11},4},
 {"alimentazione","Tensione e aspirazione","rows",{6,7,5},3}};

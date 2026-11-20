@@ -29,6 +29,18 @@ Dalla cartella progetto, lo [script](../scripts/usb-host-probe.ps1) usa `.tools/
 
 Per caricare aggiungere `-Upload -Port COM5`. `-RestoreMain` seleziona il main predefinito. Le opzioni `-RestoreMain`, `-EnumerationOnly`, `-Ms42Read`, `-Ms42Monitor` e `-DigitDemo` sono mutuamente esclusive. Chiudere i monitor che occupano COM5 prima dell'upload. COM5 è la porta osservata nella sessione, non un identificativo universale. La demo sostituisce temporaneamente il monitor MS42: per ripristinarlo caricare con `-Ms42Monitor -Upload -Port COM5`.
 
+## App Android E46 Monitor
+
+Il progetto Kotlin e Jetpack Compose è in `android/` e richiede Android 10 o successivo sul telefono. Per la build usare JDK 17, Gradle 8.9 e Android SDK 35.
+
+```powershell
+gradle -p android :app:assembleDebug :app:testDebugUnitTest
+```
+
+L’APK di debug viene scritto in `android/app/build/outputs/apk/debug/app-debug.apk`. In **Impostazioni** inserire la password mostrata dalla console del firmware Wi-Fi e autorizzare la rete **E46-Monitor**. Alle aperture successive l’app richiede la rete salvata. **Stato** mostra le quattro verifiche e i comandi di recupero. Scorrere a destra o a sinistra per cambiare preset e usare **Modifica** per cambiare le misure.
+
+Il firmware `esp32s3-ms42-wifi` acquisisce automaticamente appena il cavo è pronto. **Stop** nel browser mette in pausa l’acquisizione fino ad **Avvia**, **Riprova collegamento** o al successivo avvio del monitor. Da **Viaggi** si possono consultare ed esportare offline le sessioni sincronizzate. La cartella scelta in **Impostazioni** riceve copie JSONL verificate. **Diagnostica** è disponibile anche offline da **Stato** e **Impostazioni**.
+
 ## Avvio su Linux / EndeavourOS
 
 Il monitor supporta terminali Windows e Linux: L/S/Q, N/Spazio e Ctrl+C funzionano senza premere Invio. Su Linux viene ripristinata la configurazione del terminale all'uscita. Usare un terminale abbastanza grande per il riepilogo (circa 110 colonne e 45 righe).
@@ -168,7 +180,7 @@ La configurazione comune a PC e firmware è [config/display.json](../config/disp
 
 | Pagina | Valori |
 |---|---|
-| `temperature` | Olio (non validato), acqua, aria aspirata |
+| `temperature` | Olio (non validato), acqua motore, acqua uscita radiatore (non validata), aria aspirata |
 | `olio_marcia` | Olio (non validato), marcia stimata; pagina temporanea modificabile |
 | `carburazione` | STFT B1, LTFT B1, STFT B2, LTFT B2, in due colonne |
 | `alimentazione` | Tensione ECU, MAF, aria aspirata |
@@ -200,6 +212,30 @@ Anteprime indipendenti dall'auto e dal cablaggio:
 Il livello di presentazione è separato: sul PC `page_view` produce celle con valore, unità, precisione e qualifiche, mentre `ConsolePageRenderer`/`JsonPageRenderer` decidono come mostrarle. Sul firmware `DisplayUi::Model::view()` produce `PageView`; un futuro display OLED/TFT implementerà `DisplayUi::Renderer::present()` e verrà collegato con `Ms42App::setPageRenderer()`. Il driver dello schermo specifico non è ancora incluso: non è sufficiente collegare un qualsiasi display senza sceglierlo e configurarlo.
 
 Il **5161BS** ha invece già il driver GPIO: mostra 1–5 o `-`, indipendentemente dalla pagina selezionata e dal rendering PC. Stima locale sull'ESP32, due campioni coerenti, stessi rapporti della dashboard; dati scaduti/disconnessione azzerano la conferma e mostrano `-`. Non indica folle o retro. Serve comunque acquisizione READ/START/LIVE esplicita: non sono stati aggiunti avvii automatici. [Cablaggio e resistenze](APPUNTI_HARDWARE.md#pulsante-e-digit-5161bs).
+
+## Dashboard Wi-Fi e viaggi sulla scheda
+
+Compilare il target `esp32s3-ms42-wifi` e caricarlo con la normale procedura PlatformIO del progetto. Su Windows, con l'ambiente locale installato:
+
+```powershell
+.\.tools\venv\Scripts\pio.exe run -e esp32s3-ms42-wifi
+```
+
+Dopo il caricamento leggere `MS42_WIFI ssid=… password=…` dalla console UART a 115200 baud. La scheda genera la password al primo avvio e la conserva in NVS. Collegare il telefono a **E46-Monitor** e aprire **http://192.168.4.1**. Se il telefono segnala assenza di Internet, scegliere di restare connessi a quella rete.
+
+Con il cavo FTDI pronto, il firmware avvia l'acquisizione e apre un viaggio al primo frame valido. **Stop** lascia terminare l'eventuale richiesta ECU già inviata e chiude il viaggio. **Avvia** riprende l'acquisizione. Se il collegamento alla vettura si interrompe durante l'acquisizione, il monitor tenta il recupero automatico. **Riprova collegamento** e **Riavvia monitor** restano disponibili dal browser. Il telefono può scollegarsi durante la registrazione. Al ritorno vede fino a dieci minuti di campioni e i valori correnti scadono dopo tre secondi. La stima marcia proviene dal firmware del digit. Olio e uscita radiatore sono misure candidate, indicate come non validate.
+
+**Viaggi** mostra durata, campioni e parti dei viaggi archiviati. Selezionare il viaggio per vedere il grafico e scaricare il CSV o l'HTML con dati e grafico incorporati. Il file HTML si apre anche fuori dalla rete E46-Monitor.
+
+L'archivio LittleFS occupa la partizione esistente da 3,375 MiB e ha un budget di 2,75 MiB, conteggiato in blocchi da 4 KiB. La scheda rimuove prima i viaggi conclusi più vecchi. Se restano soltanto viaggi interrotti, rimuove i più vecchi tra quelli. Una registrazione attiva conserva tutte le sue parti. Se da sola esaurisce il budget, la pagina segnala che il salvataggio si è fermato e la vista live prosegue. La scheda conferma periodicamente le scritture, ogni cinque secondi durante la registrazione e alla chiusura. Un'interruzione può perdere i campioni dopo l'ultimo commit. Il recupero mostra i record integri fino al primo record danneggiato e usa il tempo dell'ultimo record disponibile per i viaggi rimasti aperti.
+
+Per provare la stessa interfaccia a dimensioni telefono dal PC, con i dati della cattura MS42 già nel progetto:
+
+```powershell
+.\.tools\venv\Scripts\python.exe scripts/ms42_wifi_preview.py
+```
+
+Aprire **http://127.0.0.1:8765** e usare la modalità dispositivo degli strumenti sviluppatore. L'anteprima riproduce la cattura con Avvia e mette a disposizione un viaggio completo per verificare gli scaricamenti.
 
 ## Registrazione automatica sul PC
 
@@ -259,7 +295,7 @@ Un solo ingresso per tutti i test: CMake/CTest. Su Windows, con Visual Studio C+
 .\build\host-msvc\ms42_decode.exe 1226A0000000000000005B5C545BB0000015C48FEDA078718000800000000000000008080036
 ```
 
-Lo script rileva Visual Studio tramite `vswhere`, crea `build/host-msvc`, compila sette suite C++ e il decoder, poi esegue CTest con anche i test Python della dashboard. Qualunque errore produce un codice di uscita non nullo. Non serve una cartella build già preparata.
+Lo script rileva Visual Studio tramite `vswhere`, crea `build/host-msvc`, compila otto suite C++ e il decoder, poi esegue CTest con anche i test Python della dashboard. Qualunque errore produce un codice di uscita non nullo. Non serve una cartella build già preparata.
 
 Con CMake, compilatore C++17 e Python 3 già nel PATH, anche su altri sistemi:
 
@@ -277,6 +313,7 @@ Usare directory diverse per compilatori diversi. La CLI `ms42_decode` produce JS
 | `ftdi_tests`, `ftdi_host_tests` | Configurazione, pacchetti di stato, bulk, errori e ciclo USB con mock |
 | `ms42_ds2_tests`, `ms42_analog_tests` | Richiesta consentita, eco/framing, conversioni e regressione macro Arduino |
 | `ms42_monitor_tests` | Budget, LIVE, STOP, scadenza e disconnessione simulata |
+| `ms42_wifi_tests` | Acquisizione e cursori indipendenti, perdita di alimentazione simulata, parti, rotazione ed errori flash |
 | `dashboard_tests` | Test Python: presentazione PC, STOP, registrazione, errori disco e seriale simulata; replay della cattura reale tramite fixture locale |
 
 `tests/fixtures/ms42-realtime-console.txt` contiene solo le righe console consumate dalla dashboard, estratte senza modificarle dal log ora conservato in `logs/reference/ms42-realtime-20261112-231719.txt`. Il test non dipende dalla presenza dei log locali. I JSON delle prove hardware sono in `docs/evidenze/`: sono evidenze storiche, non nuove prove né test da eseguire. Le nuove sessioni generano i propri artefatti in `logs/realtime/`.

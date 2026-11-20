@@ -36,6 +36,25 @@ Sono interpretazioni della definizione pubblica. Olio e radiatore restano candid
 
 ## Verifica delle misure
 
+### Ricontrollo online delle temperature — 16 novembre 2026
+
+Ricontrollata la [definizione ADX degli autori](https://raw.githubusercontent.com/ChrisHolmgaard/ALDLdroid/main/BMW%20MS42%20-%20standard.adx), per la richiesta `12 05 0B 03 1F`. Gli indici sotto partono da zero; tutti i campi sono byte unsigned.
+
+| Temperatura | Offset dati ADX | Indice nel frame senza eco | Conversione °C |
+|---|---|---|---|
+| Aria aspirata | `0x07` | 10 (`0x0A`) | raw × 0,75 − 48 |
+| Acqua motore | `0x08` | 11 (`0x0B`) | raw × 0,75 − 48 |
+| Olio | `0x09` | 12 (`0x0C`) | raw × 0,796078431 − 48 |
+| Acqua uscita radiatore | `0x0A` | 13 (`0x0D`) | raw × 0,75 − 48 |
+
+Con eco della richiesta incluso, aggiungere altri cinque byte agli indici del frame. Il decoder C++ e il registratore PC già distinguono questi campi; acqua motore e uscita radiatore sono già trasmesse in console, salvate nei CSV e disponibili nei grafici. La pagina selezionabile `temperature` include ora anche l'uscita radiatore, prima visibile soltanto nel riepilogo generale e nei grafici.
+
+Questa verifica conferma la corrispondenza con la definizione pubblica, non una validazione indipendente sulla specifica vettura né la precisione del sensore. Le qualifiche di olio e radiatore restano invariate. Nessun nuovo comando diagnostico è necessario.
+
+Non è stata verificata la disponibilità della temperatura olio nelle schermate della specifica installazione INPA dell'utente: il confronto con INPA resta un'opzione solo se quel parametro è effettivamente esposto, non un prerequisito già accertato.
+
+### Catture precedenti
+
 Prima cattura: 0 rpm / 21 °C confermati dall'utente, senza acquisizione INPA indipendente. Seconda: 0 rpm / 20,25 °C, output MCU e offline coincidenti. Gli RPM nulli non dimostrano il byte order sul veicolo; quello viene dalla fonte e dai test sintetici.
 
 Per i dieci campioni estesi usare il [rapporto con correzione](MS42_ANALOG_DECODING.md#dieci-letture-estese--12-novembre-2026) e il [JSON rielaborato](evidenze/ms42-extended-corrected-2026-11-12.json). Una successiva [lettura live del decoder corretto](evidenze/ms42-fixed-live-verification-2026-11-12.json) ha confermato tutti i 23 campi numerici stampati rispetto alla CLI, alla precisione della console. Il confronto verifica la coerenza del decoder, non la taratura dei sensori. Stato completo e test nello [stato corrente](STATO_E_VERIFICHE.md).

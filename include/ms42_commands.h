@@ -3,7 +3,7 @@
 #include <cstring>
 
 namespace Ms42 {
-enum class Command { None, Read, Start, Live, Stop, Status, Next, Previous, Invalid };
+enum class Command { None, Read, Start, Live, Stop, Status, Next, Previous, Invalid, RetryLink, RestartMonitor };
 
 // Shared console parser only. Each application decides which commands it allows.
 // No partial command, overlong line or CRLF can trigger a second request.

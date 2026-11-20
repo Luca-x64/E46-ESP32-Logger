@@ -89,7 +89,16 @@ int main(){
   h.active=true;m.poll(h,1000,1);CHECK(!m.command(Command::Start,2000));m.schedule(h,2000);CHECK(h.writes==1);
   m.poll(h,2100,2);m.schedule(h,3000);CHECK(!m.locked() && h.writes==1); // new connection never auto starts
  }
- // Every transaction error must latch, suppress publication, and prevent retries.
+ {
+  Monitor m;Host h;m.poll(h,0,1);send(m,h,300,Command::Live);
+  h.txBytes+=sizeof(Ms42::request);
+  m.poll(h,2300,1);
+  CHECK(m.locked() && !m.usbFault() && std::string(m.reason())=="timeout");
+  m.retryEcu();send(m,h,7300,Command::Live);reply(m,h,7300);
+  m.schedule(h,8300);m.poll(h,10300,1);
+  CHECK(m.locked() && m.usbFault() && std::string(m.reason())=="tx_timeout");
+ }
+ // Every transaction error must latch, suppress publication, and prevent implicit retries.
  for(auto acquisition:{Command::Start,Command::Live})
  for(int mode=0;mode<9;++mode){
   Monitor m;Host h;m.poll(h,0,1);send(m,h,300,acquisition);

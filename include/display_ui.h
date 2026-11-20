@@ -113,6 +113,37 @@ public:
 };
 
 struct Value { double number=0; bool valid=false; };
+inline Value snapshotValue(const Ms42::AnalogSnapshot& snapshot, unsigned gear, DisplayConfig::FieldId field) {
+ using F=DisplayConfig::FieldId;
+ double v=0;
+ switch(field){
+  case F::rpm:v=snapshot.rpm;break;
+  case F::speed_kph:v=snapshot.speedKph;break;
+  case F::gear:return {double(gear),gear!=0};
+  case F::oil_candidate_c:v=snapshot.oilCandidateC;break;
+  case F::coolant_c:v=snapshot.coolantC;break;
+  case F::intake_c:v=snapshot.intakeC;break;
+  case F::battery_v:v=snapshot.batteryV;break;
+  case F::maf_g_s:v=snapshot.mafKgH/3.6;break;
+  case F::stft_b1_pct:v=snapshot.stftPercent[0];break;
+  case F::stft_b2_pct:v=snapshot.stftPercent[1];break;
+  case F::radiator_candidate_c:v=snapshot.radiatorCandidateC;break;
+  case F::pedal_pct:v=snapshot.pedalPercent;break;
+  case F::throttle_pct:v=snapshot.throttlePercent;break;
+  case F::ignition_deg:v=snapshot.ignitionDeg;break;
+  case F::injection_ms:v=snapshot.injectionMs;break;
+  case F::load_mg_stroke:v=snapshot.loadMgStroke;break;
+  case F::idle_actuator_pct:v=snapshot.idleActuatorPercent;break;
+  case F::idle_duty_pct:v=snapshot.idleDutyPercent;break;
+  case F::heater_pre_b1_pct:v=snapshot.heaterPercent[0];break;
+  case F::heater_pre_b2_pct:v=snapshot.heaterPercent[1];break;
+  case F::heater_post_b1_pct:v=snapshot.heaterPercent[2];break;
+  case F::heater_post_b2_pct:v=snapshot.heaterPercent[3];break;
+  case F::fan_raw:v=snapshot.fanRaw;break;
+  default:return {}; // LTFT: not in the decoded analog block.
+ }
+ return {v,std::isfinite(v)};
+}
 struct Cell { const DisplayConfig::Field* field=nullptr; Value value; };
 struct PageView {
  const DisplayConfig::Page* page=nullptr;
@@ -141,36 +172,7 @@ public:
   if(fresh)gear_=estimator_.update(snapshot.rpm,snapshot.speedKph,sampleId,at);
  }
  Value value(DisplayConfig::FieldId field)const {
-  using F=DisplayConfig::FieldId;
-  if(!fresh_)return {};
-  double v=0;
-  switch(field){
-   case F::rpm:v=snapshot_.rpm;break;
-   case F::speed_kph:v=snapshot_.speedKph;break;
-   case F::gear:return {double(gear_),gear_!=0};
-   case F::oil_candidate_c:v=snapshot_.oilCandidateC;break;
-   case F::coolant_c:v=snapshot_.coolantC;break;
-   case F::intake_c:v=snapshot_.intakeC;break;
-   case F::battery_v:v=snapshot_.batteryV;break;
-   case F::maf_g_s:v=snapshot_.mafKgH/3.6;break;
-   case F::stft_b1_pct:v=snapshot_.stftPercent[0];break;
-   case F::stft_b2_pct:v=snapshot_.stftPercent[1];break;
-   case F::radiator_candidate_c:v=snapshot_.radiatorCandidateC;break;
-   case F::pedal_pct:v=snapshot_.pedalPercent;break;
-   case F::throttle_pct:v=snapshot_.throttlePercent;break;
-   case F::ignition_deg:v=snapshot_.ignitionDeg;break;
-   case F::injection_ms:v=snapshot_.injectionMs;break;
-   case F::load_mg_stroke:v=snapshot_.loadMgStroke;break;
-   case F::idle_actuator_pct:v=snapshot_.idleActuatorPercent;break;
-   case F::idle_duty_pct:v=snapshot_.idleDutyPercent;break;
-   case F::heater_pre_b1_pct:v=snapshot_.heaterPercent[0];break;
-   case F::heater_pre_b2_pct:v=snapshot_.heaterPercent[1];break;
-   case F::heater_post_b1_pct:v=snapshot_.heaterPercent[2];break;
-   case F::heater_post_b2_pct:v=snapshot_.heaterPercent[3];break;
-   case F::fan_raw:v=snapshot_.fanRaw;break;
-   default:return {}; // LTFT: not in the decoded analog block.
-  }
-  return {v,std::isfinite(v)};
+  return fresh_?snapshotValue(snapshot_,gear_,field):Value{};
  }
  PageView view()const {
   PageView view;view.page=&DisplayConfig::pages[page_];view.index=page_;view.count=std::size(DisplayConfig::pages);

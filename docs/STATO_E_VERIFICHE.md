@@ -1,6 +1,26 @@
 # Stato ed evidenze
 
-Documento aggiornato al 14 novembre 2026; upload e controllo passivo del 14 novembre documentati sotto; prova su strada documentata: guida dell'utente, 928 campioni tra le 21:18:54 e le 21:34:28 locali. Test software e riscontri hardware sono distinti nelle sezioni sotto.
+Documento aggiornato al 20 novembre 2026; upload e controllo passivo del 14 novembre documentati sotto; prova su strada documentata: guida dell'utente, 928 campioni tra le 21:18:54 e le 21:34:28 locali. Test software e riscontri hardware sono distinti nelle sezioni sotto.
+
+## App Android e recupero automatico MS42, 20 novembre
+
+Il target `esp32s3-ms42-wifi` avvia le letture appena il FTDI è pronto, registra localmente e gestisce il recupero ECU e USB. I comandi manuali sono disponibili nel browser e nell’app. L’app aggiunge preset persistenti, sincronizzazione riprendibile, esportazioni offline e diagnostica. [Build e uso](GUIDA_UTENTE.md#app-android-e46-monitor).
+
+Verifiche offline su Windows: entrambi i target MS42 compilati, nove suite CTest passate e replay dei comandi di recupero con cambio di sessione e conservazione dei viaggi. Mancano la build e le prove Android perché il toolchain non è installato e i server di download sono irraggiungibili dall’ambiente. L’ESP32 non compare tra le porte seriali disponibili. Restano upload, prove di condivisione su telefono e ciclo completo sulla vettura con i cavi collegati e l’app inizialmente chiusa.
+
+## Dashboard Wi-Fi MS42, 18 novembre
+
+Il target `esp32s3-ms42-wifi` integra la dashboard E46-Monitor, i comandi Avvia/Stop, dieci minuti di storico e l'archivio LittleFS, consultabile dalla pagina Viaggi. [Istruzioni e anteprima](GUIDA_UTENTE.md#dashboard-wi-fi-e-viaggi-sulla-scheda).
+
+Verifiche offline su Windows: nove suite CTest, build di entrambi i target MS42 e anteprima a 390 e 360 px con la cattura da 60 frame. Due client simultanei hanno verificato acquisizione condivisa, scadenza dei valori durante la disconnessione, riconnessione e recupero. I file CSV e HTML sono stati scaricati dal browser. Il report HTML si è aperto con la rete disabilitata. La suite C++ simula Stop durante la risposta, perdita del cavo, errori di scrittura, record troncati, spazio esaurito e rotazione.
+
+La scheda non era disponibile sulla porta USB. Restano il caricamento e il collaudo sulla scheda di Wi-Fi e USB Host insieme, riconnessione del telefono durante un viaggio e recupero dopo spegnimento.
+
+## Temperature MS42, 16 novembre: pagina aggiornata, non caricata
+
+Ricontrollati online richiesta, offset e conversioni della definizione ADX: acqua motore, olio e acqua uscita radiatore sono già distinti e corretti rispetto alla fonte nel decoder C++ e nel registratore Python. [Tabella con indici dati/frame e limiti della verifica](MS42_ANALOG_DECODING.md#ricontrollo-online-delle-temperature--16-novembre-2026). Le due temperature acqua erano già in console, riepilogo, CSV e grafici. Aggiunta l'uscita radiatore anche alla pagina `temperature`; etichette ora `Acqua motore` e `Acqua uscita radiatore`. Profilo generato `02aba6c18e22`; olio/radiatore restano non validati sulla vettura. Nessun nuovo polling.
+
+Otto suite CTest superate, inclusi 72 test Python (71 superati, uno POSIX saltato su Windows). Anteprima controllata con quattro temperature distinte e invalidazione alla scadenza. Build `esp32s3-ms42-monitor` riuscita: RAM 20996 byte, programma 337309 byte. **Nessun upload o accesso alla seriale.** Serve ricompilazione/upload per sincronizzare le pagine con l'ESP32; fino ad allora la dashboard può segnalare configurazioni differenti e disabilitare la navigazione remota. La scheda resta alla versione documentata sotto.
 
 ## Monitor Linux e report dei viaggi, 14 novembre
 

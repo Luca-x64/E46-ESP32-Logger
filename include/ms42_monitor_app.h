@@ -2,8 +2,18 @@
 #include "usb_host_runtime.h"
 #include "ms42_monitor.h"
 #include "display_ui.h"
+#include "ms42_wifi.h"
+#ifdef CAR_ENABLE_MS42_WIFI
+#include "ms42_wifi_recovery.h"
+#endif
 namespace Ms42App {
 Ms42::Monitor monitor;
+#ifdef CAR_ENABLE_MS42_WIFI
+WifiRecovery recovery;
+bool wifiCommand(Ms42::Monitor& controller, Ms42::Command request, uint32_t now) {
+ return recovery.command(controller, request, now);
+}
+#endif
 Ms42::ConsoleCommands commands;
 DisplayUi::Model display;
 DisplayUi::Renderer* physicalRenderer=nullptr;
@@ -32,9 +42,18 @@ void begin() {
   digitalWrite(pin,DisplayConfig::commonAnode?HIGH:LOW);pinMode(pin,OUTPUT);
  }
  renderDigit();renderPage();
- Serial.println("MS42_MONITOR mode=main_usb_ds2 boot_tx=disabled commands=READ_MS42,START_MS42,LIVE_MS42,STOP_MS42,STATUS_MS42 bounded_max_reads=10 live=until_stop_or_fault interval_ms=1000 stale_ms=3000");
+#ifdef CAR_ENABLE_MS42_WIFI
+ constexpr const char* bootTx = "automatic_after_ftdi_ready";
+#else
+ constexpr const char* bootTx = "disabled";
+#endif
+ Serial.printf("MS42_MONITOR mode=main_usb_ds2 boot_tx=%s commands=READ_MS42,START_MS42,LIVE_MS42,STOP_MS42,STATUS_MS42 bounded_max_reads=10 live=until_stop_or_fault interval_ms=1000 stale_ms=3000\n",bootTx);
  Serial.println("MS42_NOTICE reference=ADX oil_candidate=displayed_unvalidated radiator_candidate=displayed_unvalidated lambda_ratio=unavailable o2_voltage=unavailable oil_pressure=unavailable");
  UsbHostRuntime::begin(true);
+#ifdef CAR_ENABLE_MS42_WIFI
+ recovery.begin();
+ Ms42Wifi::begin();
+#endif
 }
 void render(const car::Store& store,uint32_t now) {
  renderPage();
@@ -57,15 +76,30 @@ void render(const car::Store& store,uint32_t now) {
  Serial.printf("FTDI_STATUS ready=%s rx=%lu tx=%lu errors=%lu malformed=%lu dropped=%lu\n",h.ready()?"yes":"no",(unsigned long)h.stats.bytes,(unsigned long)h.txBytes,(unsigned long)h.stats.lineErrors,(unsigned long)h.stats.malformed,(unsigned long)h.dropped);
 }
 void poll(car::Store& store) {
+#ifdef CAR_ENABLE_MS42_WIFI
+ recovery.pollUsb(monitor);
+ const bool transportReady=recovery.transportReady();
+#else
  UsbHostRuntime::poll();
+ const bool transportReady=UsbHostRuntime::healthy();
+#endif
  uint32_t now=millis();
  if(parserEpoch!=UsbHostRuntime::connectionEpoch){commands.reset();parserEpoch=UsbHostRuntime::connectionEpoch;}
  auto& host=UsbHostRuntime::ftdi;
- monitor.poll(host,now,UsbHostRuntime::connectionEpoch,UsbHostRuntime::healthy());
+ monitor.poll(host,now,UsbHostRuntime::connectionEpoch,transportReady);
  display.update(monitor.snapshot(),monitor.fresh(now)&&monitor.linkValid(),monitor.samples(),monitor.at(),UsbHostRuntime::connectionEpoch);
  renderDigit();
  if(!monitor.linkValid())Ms42::invalidateMs42(store);
- if(monitor.samples()!=published){Ms42::publishSnapshot(monitor.snapshot(),store,monitor.at());published=monitor.samples();}
+ if(monitor.samples()!=published){
+  Ms42::publishSnapshot(monitor.snapshot(),store,monitor.at());published=monitor.samples();
+#ifdef CAR_ENABLE_MS42_WIFI
+  Ms42Wifi::publish(monitor,now,display.gear());
+#endif
+ }
+#ifdef CAR_ENABLE_MS42_WIFI
+ Ms42Wifi::settle(monitor);
+ Ms42Wifi::processCommand(monitor,now,wifiCommand);
+#endif
  if(monitor.results()!=reported){
   const auto& e=monitor.exchange();
   Serial.printf("MS42_FRAME status=%s reason=%s at=%lu echo=%s raw=",Ms42::name(e.result()),monitor.reason(),(unsigned long)monitor.at(),e.echoSeen()?"yes":"no");
@@ -79,10 +113,26 @@ void poll(car::Store& store) {
   if(command==Ms42::Command::Status){render(store,now);continue;}
   if(command==Ms42::Command::Next){nextPage();continue;}
   if(command==Ms42::Command::Previous){Serial.println("UI_NOTICE forward_only");continue;}
+#ifdef CAR_ENABLE_MS42_WIFI
+  bool accepted=wifiCommand(monitor,command,now);
+#else
   bool accepted=monitor.command(command,now);
+#endif
   Serial.printf("MS42_COMMAND accepted=%s state=%s reads=%lu; no_retry_or_rejected_command_queue\n",accepted?"yes":"no",monitor.state(),(unsigned long)monitor.attempts());
  }
  if(!UsbHostRuntime::healthy() || !host.ready())commands.reset();
- monitor.schedule(host,now);
+#ifdef CAR_ENABLE_MS42_WIFI
+ // Check again after console work, immediately before the next scheduled TX.
+ Ms42Wifi::processCommand(monitor,now,wifiCommand);
+#endif
+#ifdef CAR_ENABLE_MS42_WIFI
+ recovery.acquire(monitor,now);
+#endif
+ if(transportReady)monitor.schedule(host,now);
+#ifdef CAR_ENABLE_MS42_WIFI
+ Ms42Wifi::settle(monitor);
+ Ms42Wifi::update(monitor,recovery.transportReady(),host.stats.bytes,
+                  host.txBytes,host.stats.lineErrors,host.stats.malformed,host.dropped,recovery.status());
+#endif
 }
 } // namespace Ms42App

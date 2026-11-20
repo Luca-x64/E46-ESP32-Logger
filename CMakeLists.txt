@@ -22,6 +22,7 @@ target_include_directories(ftdi_host_tests PRIVATE tests/usb_mock)
 add_host_test(ms42_ds2_tests tests/ms42_ds2_tests.cpp)
 add_host_test(ms42_analog_tests tests/ms42_analog_tests.cpp)
 add_host_test(ms42_monitor_tests tests/ms42_monitor_tests.cpp)
+add_host_test(ms42_wifi_tests tests/ms42_wifi_tests.cpp)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_target(display_config ALL

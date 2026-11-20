@@ -24,7 +24,7 @@ class FtdiHost {
   s.t->callback=completed;s.t->context=&s;return true;
  }
  void fault(const char* where,int code) {
-  Serial.printf("FTDI_ERROR operation=%s code=%d; unplug_to_retry\n",where,code);
+  Serial.printf("FTDI_ERROR operation=%s code=%d\n",where,code);
   failed=true; active=false;
  }
  bool submit(Slot& s,bool ctrl=false) {
@@ -49,6 +49,7 @@ class FtdiHost {
   Serial.printf("FTDI_CONFIGURING interface=%u in=%02X out=%02X baud=9600 format=%s\n",ep.interface,ep.in,ep.out,even?"8E1":"8N1");
   return true;
  }
+ bool faulted() const {return failed;}
  bool ready() const {return active && !failed && !closing;}
  void poll() {
   if(!device || closing || failed) return;
@@ -88,7 +89,7 @@ class FtdiHost {
   memcpy(tx.t->data_buffer,data,n);tx.t->num_bytes=static_cast<int>(n);
   return submit(tx)?n:0;
  }
- // Call after DEV_GONE, then keep pumping client events until this returns true.
+ // Keep pumping client events until this returns true, including after a fault.
  bool disconnect() {
   if(!device)return true;
   if(!closing) {

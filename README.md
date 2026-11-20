@@ -17,6 +17,12 @@ La nuova correzione **v4** recupera altri vuoti in accelerazione nei replay dei 
 | [FTDI](docs/FTDI_BACKEND.md) | Trasporto USB e riconnessione |
 | [DS2](docs/MS42_DS2_PROBE.md) · [Decoder](docs/MS42_ANALOG_DECODING.md) · [Monitor](docs/MS42_MONITOR.md) | Contratti dei tre livelli MS42 |
 
+## Dashboard Wi-Fi
+
+Il target `esp32s3-ms42-wifi` aggiunge una dashboard per il telefono su `http://192.168.4.1`, con dati in diretta, storico di dieci minuti e viaggi salvati sulla scheda. Il telefono si collega alla rete `E46-Monitor` con la password mostrata sulla console. [Configurazione e anteprima con catture reali](docs/GUIDA_UTENTE.md#dashboard-wi-fi-e-viaggi-sulla-scheda).
+
+L’app Android nativa aggiunge preset modificabili, sincronizzazione dei viaggi e diagnostica offline. [Build e uso dell’app Android](docs/GUIDA_UTENTE.md#app-android-e46-monitor).
+
 ## Avvio PC e report dei viaggi
 
 Su EndeavourOS: `sudo pacman -Syu --needed python python-pyserial`, poi `bash Apri-monitor-MS42.sh --list-ports` e `bash Apri-monitor-MS42.sh --port /dev/ttyACM0` con la porta rilevata. Su Windows resta `Apri-monitor-MS42.cmd`. [Installazione, permessi e build Linux](docs/GUIDA_UTENTE.md#avvio-su-linux--endeavouros).
@@ -31,7 +37,7 @@ Su Windows con Visual Studio C++ Build Tools, componente CMake e Python 3:
 .\scripts\test-msvc.cmd
 ```
 
-Un solo comando compila sette suite C++, il decoder CLI ed esegue anche i test Python. Non apre COM e non interroga l'auto. Comandi CMake multipiattaforma nella [guida](docs/GUIDA_UTENTE.md#test-e-decodifica-senza-auto).
+Un solo comando compila otto suite C++, il decoder CLI ed esegue anche i test Python. Non apre COM e non interroga l'auto. Comandi CMake multipiattaforma nella [guida](docs/GUIDA_UTENTE.md#test-e-decodifica-senza-auto).
 
 Pagine, ordine, layout e cablaggio sono in [config/display.json](config/display.json). [Uso e anteprime](docs/GUIDA_UTENTE.md#pagine-configurabili-e-pulsante) · [collegamento pulsante e 5161BS](docs/APPUNTI_HARDWARE.md#pulsante-e-digit-5161bs).
 

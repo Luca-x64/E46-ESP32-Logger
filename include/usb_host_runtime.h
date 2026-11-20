@@ -29,6 +29,11 @@ uint32_t disconnectedCount = 0;
 uint32_t lastStatus = 0;
 uint16_t vendorId = 0, productId = 0;
 std::atomic<int> daemonError{ESP_OK};
+#ifdef CAR_ENABLE_MS42_WIFI
+bool installed = false;
+std::atomic<bool> drainLibrary{false}, daemonRunning{false};
+enum class RecoveryResult { Pending, Complete, Failed };
+#endif
 
 void reportError(const char* operation, esp_err_t err) {
   Serial.printf("USB_ERROR operation=%s code=%d name=%s\n",
@@ -37,6 +42,9 @@ void reportError(const char* operation, esp_err_t err) {
 
 // Owns library event processing only. The Arduino loop owns client/device state.
 void daemonTask(void*) {
+#ifdef CAR_ENABLE_MS42_WIFI
+  bool waitingForFree = false;
+#endif
   for (;;) {
     uint32_t flags = 0;
     const esp_err_t err = usb_host_lib_handle_events(pdMS_TO_TICKS(100), &flags);
@@ -44,8 +52,17 @@ void daemonTask(void*) {
       daemonError.store(int(err));
       vTaskDelay(pdMS_TO_TICKS(20));
     }
-    // The probe keeps its one client registered for its entire lifetime.
-    // On physical removal, device_close() below releases that device.
+#ifdef CAR_ENABLE_MS42_WIFI
+    if (drainLibrary.load()) {
+      const auto freed = waitingForFree ? ESP_ERR_NOT_FINISHED : usb_host_device_free_all();
+      if (freed == ESP_ERR_NOT_FINISHED) waitingForFree = true;
+      if (freed == ESP_OK || (flags & USB_HOST_LIB_EVENT_FLAGS_ALL_FREE)) {
+        daemonRunning.store(false);
+        vTaskDelete(nullptr);
+        return;
+      }
+    }
+#endif
   }
 }
 
@@ -86,6 +103,9 @@ void openPendingDevice() {
     reportError("device_open", err);
     return;
   }
+#ifdef CAR_ENABLE_MS42_WIFI
+  vendorId = productId = 0;
+#endif
   ++connectedCount;
   ++connectionEpoch;
   const usb_device_desc_t* descriptor = nullptr;
@@ -138,6 +158,11 @@ void begin(bool evenParity=false) {
     reportError("host_install", err);
     return;
   }
+#ifdef CAR_ENABLE_MS42_WIFI
+  installed = true;
+  drainLibrary.store(false);
+  daemonError.store(ESP_OK);
+#endif
   usb_host_client_config_t clientConfig{};
   clientConfig.is_synchronous = false;
   clientConfig.max_num_event_msg = 5;
@@ -149,9 +174,16 @@ void begin(bool evenParity=false) {
     return;
   }
   if (xTaskCreate(daemonTask, "usb_events", 4096, nullptr, 2, nullptr) != pdPASS) {
-    Serial.println("USB_ERROR operation=create_daemon insufficient_memory; reset required");
+    Serial.println("USB_ERROR operation=create_daemon insufficient_memory");
+#ifdef CAR_ENABLE_MS42_WIFI
+    usb_host_client_deregister(client);
+    client = nullptr;
+#endif
     return;
   }
+#ifdef CAR_ENABLE_MS42_WIFI
+  daemonRunning.store(true);
+#endif
   ready = true;
   Serial.println("USB_HOST_READY waiting_for_device; VBUS electrical supply is not measured");
 }
@@ -193,4 +225,55 @@ void poll() {
 }
 
 bool healthy() { return ready && !deviceGone; }
+
+#ifdef CAR_ENABLE_MS42_WIFI
+// The Arduino loop owns client callbacks, including during recovery.
+RecoveryResult recover(bool restartHost) {
+  if (client) {
+    const auto err = usb_host_client_handle_events(client, 0);
+    if (err != ESP_OK && err != ESP_ERR_TIMEOUT) return RecoveryResult::Failed;
+  }
+  if (device && !ftdi.disconnect()) return RecoveryResult::Pending;
+
+  if (!restartHost && ready && device && !deviceGone) {
+    const usb_config_desc_t* configuration = nullptr;
+    if (usb_host_get_active_config_descriptor(device, &configuration) != ESP_OK)
+      return RecoveryResult::Failed;
+    if (!ftdi.begin(client, device, configuration, serialEven))
+      return RecoveryResult::Failed;
+    ++connectionEpoch;
+    return RecoveryResult::Complete;
+  }
+  if (!restartHost) return RecoveryResult::Failed;
+
+  ready = false;
+  if (device) {
+    if (usb_host_device_close(client, device) != ESP_OK) return RecoveryResult::Failed;
+    device = nullptr;
+    deviceGone = false;
+    vendorId = productId = 0;
+    ++connectionEpoch;
+  }
+  if (client) {
+    if (usb_host_client_deregister(client) != ESP_OK) return RecoveryResult::Failed;
+    client = nullptr;
+  }
+  if (installed) {
+    drainLibrary.store(true);
+    if (daemonRunning.load()) return RecoveryResult::Pending;
+    const auto freed = usb_host_device_free_all();
+    if (freed == ESP_ERR_NOT_FINISHED) {
+      uint32_t flags = 0;
+      const auto err = usb_host_lib_handle_events(0, &flags);
+      if (err == ESP_OK || err == ESP_ERR_TIMEOUT) return RecoveryResult::Pending;
+      return RecoveryResult::Failed;
+    }
+    if (freed != ESP_OK || usb_host_uninstall() != ESP_OK) return RecoveryResult::Failed;
+    installed = false;
+  }
+  pendingAddress = 0;
+  begin(serialEven);
+  return ready ? RecoveryResult::Complete : RecoveryResult::Failed;
+}
+#endif
 } // namespace UsbHostRuntime

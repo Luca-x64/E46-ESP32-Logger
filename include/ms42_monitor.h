@@ -80,7 +80,11 @@ public:
   }
   exchange_.tick(now);
   if(!handled_ && !waiting()) {
-   if(exchange_.result()!=Result::PositiveFrame){fault(name(exchange_.result()));return;}
+   if(exchange_.result()!=Result::PositiveFrame){
+    fault(exchange_.result()==Result::Timeout && host.txBytes-txBefore_!=sizeof(request)
+         ? "tx_timeout" : name(exchange_.result()));
+    return;
+   }
    AnalogSnapshot decoded;
    const auto result=decodeAnalog(exchange_.frame(),exchange_.size(),decoded);
    if(result!=AnalogResult::Ok){fault(analogResultName(result));return;}
@@ -91,6 +95,17 @@ public:
    else if(!running_)state_="stopped";
   }
  }
+ // Only the Wi-Fi recovery controller uses these to resume automatic acquisition.
+ void retryEcu() {
+  if (ready_ && locked_ && !waiting()) locked_=false;
+ }
+ bool usbFault() const {
+  return locked_ && (!std::strcmp(reason_, "transport_counters") ||
+      !std::strcmp(reason_, "write_not_accepted") ||
+      !std::strcmp(reason_, "unexpected_tx_count") ||
+      !std::strcmp(reason_, "tx_timeout"));
+ }
+ void interruptTransport() { fault("transport_lost"); }
  bool command(Command command,uint32_t now) {
   if(command==Command::Stop) {
    continuous_=false;running_=false;remaining_=0;
