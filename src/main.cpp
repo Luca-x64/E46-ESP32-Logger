@@ -6,16 +6,18 @@
 #include <KLine.h>
 #include "config.h"
 #include "vehicle_profile.h"
-#include "display_ui.h"
+#include "display_gpio.h"
 #if CAR_ENABLE_USB_MS42
 #include "ms42_monitor_app.h"
+#include "ms42_oled.h"
+Ms42Oled oled;
 static_assert(!cfg::enableK && !cfg::enableCan && !cfg::enableIbus, "MS42 USB monitor requires GPIO vehicle buses disabled");
 #endif
 
 using namespace car;
 Store dataStore;
 Navigation navigation;
-DisplayUi::ForwardButton button;
+DisplayGpio::Button button(cfg::button);
 IbusParser ibusParser;
 bool canRunning=false,ibusRunning=false,configOk=false;
 uint32_t canFrames=0,ibusFrames=0,logDropped=0,uartErrors=0;
@@ -37,6 +39,11 @@ void startupReport(){
     cfg::enableK?"enabled":"disabled",cfg::enableIbus?"enabled":"disabled",
     cfg::button);
   Serial.print(line);
+#if CAR_ENABLE_USB_MS42
+  Serial.printf("DISPLAY_CONFIG id=%s button=%d oled=%u scl=%d sda=%d digit=%u\n",
+    DisplayConfig::id,cfg::button,unsigned(DisplayConfig::oledEnabled),
+    DisplayConfig::oledScl,DisplayConfig::oledSda,unsigned(DisplayConfig::digitEnabled));
+#endif
 }
 
 class EspKWire final:public KWire {
@@ -99,12 +106,16 @@ void handleFrame(const Frame& f,uint32_t now){
 }
 bool validateConfig(){
   struct Pin {int n;bool output;bool displayJtagPin=false;};
-  Pin pins[13];size_t count=0;
+  Pin pins[15];size_t count=0;
   if(cfg::enableCan){pins[count++]={cfg::canRx,false};pins[count++]={cfg::canTx,true};}
   if(cfg::enableK){pins[count++]={cfg::kRx,false};pins[count++]={cfg::kTx,true};}
   if(cfg::enableIbus)pins[count++]={cfg::ibusRx,false};
   if(cfg::button>=0)pins[count++]={cfg::button,false};
 #if CAR_ENABLE_USB_MS42
+  if(DisplayConfig::oledEnabled){
+    pins[count++]={DisplayConfig::oledScl,true};
+    pins[count++]={DisplayConfig::oledSda,true};
+  }
   if(DisplayConfig::digitEnabled)for(unsigned i=0;i<7;++i){
     int pin=DisplayConfig::segmentPins[i];
     pins[count++]={pin,true,i==4 && pin==3}; // Explicit segment-e GPIO3/JTAG exception.
@@ -149,11 +160,12 @@ void setup(){
   configOk=validateConfig();
   startupReport();
   if(!configOk)return;
-  if(cfg::button>=0)pinMode(cfg::button,INPUT_PULLUP);
+  button.begin();
   if(cfg::enableCan)canRunning=startCan();
   if(cfg::enableIbus)ibusRunning=startIbus();
   if(cfg::enableK)diagnostic.begin(millis());
 #if CAR_ENABLE_USB_MS42
+  if constexpr(DisplayConfig::oledEnabled) Ms42App::setPageRenderer(&oled,cfg::button<0);
   Ms42App::begin();
 #endif
 }
@@ -164,6 +176,7 @@ void loop(){
 #if CAR_ENABLE_USB_MS42
   Ms42App::poll(dataStore);
   now=millis();
+  if constexpr(DisplayConfig::oledEnabled) oled.poll(now);
 #endif
   if(cfg::enableK)diagnostic.tick(now);
   if(canRunning){
@@ -183,7 +196,7 @@ void loop(){
     uint8_t bytes[64];int n=uart_read_bytes(UART_NUM_2,bytes,sizeof(bytes),0);
     for(int i=0;i<n;++i){Frame f;if(ibusParser.feed(bytes[i],now,f)){++ibusFrames;handleFrame(f,now);}}
   }
-  if(cfg::button>=0 && button.update(digitalRead(cfg::button)==LOW,now,cfg::debounceMs)){
+  if(button.pressed(now)){
 #if CAR_ENABLE_USB_MS42
     Ms42App::nextPage();
 #else

@@ -80,7 +80,7 @@ internal fun MonitorScreen(app: MainActivity) {
     var diagnosticsFrom by rememberSaveable { mutableStateOf(View.Status) }
     var editIndex by rememberSaveable { mutableStateOf(0) }
     var selectedLog by remember { mutableStateOf<File?>(null) }
-    var selectedTrip by remember { mutableStateOf<Trip?>(null) }
+    val selectedTrip = app.selectedTrip
     var confirmRestart by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(app.fresh, view) {
         if (app.fresh && view == View.Connecting) view = View.Live
@@ -118,7 +118,7 @@ internal fun MonitorScreen(app: MainActivity) {
                 if (app.notice.isNotEmpty()) Text(app.notice, color = MaterialTheme.colorScheme.primary)
                 when (view) {
                     View.Connecting, View.Status -> ScrollContent {
-                        ConnectionStatus(app, view == View.Connecting, { app.command("retry") }, { confirmRestart = true })
+                        ConnectionStatus(app, view == View.Connecting) { confirmRestart = true }
                         if (!app.wifiConfigured) Button(onClick = { view = View.Settings }) { Text("Configura Wi-Fi") }
                         OutlinedButton(onClick = {
                             diagnosticsFrom = View.Status
@@ -172,11 +172,19 @@ internal fun MonitorScreen(app: MainActivity) {
                         item {
                             Text("Viaggi", style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onBackground)
-                            if (app.trips.isEmpty()) Text("Nessun viaggio scaricato", color = MaterialTheme.colorScheme.onBackground)
+                            OutlinedButton(onClick = app::refreshTrips, enabled = app.live != null && !app.syncRunning) {
+                                Text("Sincronizza")
+                            }
+                            val status = when {
+                                app.syncRunning -> "Sincronizzazione in corso…"
+                                app.live == null -> "Archivio offline"
+                                else -> app.syncMessage
+                            }
+                            if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodyMedium)
+                            if (app.tripsLoaded && app.trips.isEmpty()) Text("Nessun viaggio scaricato")
                         }
                         items(app.trips, key = { it.id }) { trip ->
                             Card(onClick = {
-                                selectedTrip = trip
                                 app.inspectTrip(trip)
                                 view = View.Trip
                             }, modifier = Modifier.fillMaxWidth()) {
@@ -188,7 +196,12 @@ internal fun MonitorScreen(app: MainActivity) {
                         }
                     }
                     View.Trip -> selectedTrip?.let { trip ->
-                        TripDetail(trip, app.tripData, { view = View.Trips }) { html -> app.exportTrip(trip, html) }
+                        TripDetail(
+                            trip, app.tripData, app.tripReadFailed,
+                            back = { view = View.Trips },
+                            retry = { app.inspectTrip(trip) },
+                            export = { html -> app.exportTrip(trip, html) }
+                        )
                     }
                 }
             }
@@ -198,7 +211,10 @@ internal fun MonitorScreen(app: MainActivity) {
             title = { Text("Riavvia monitor") },
             text = { Text("Il monitor chiuderà il viaggio in corso e riavvierà la connessione.") },
             confirmButton = {
-                TextButton(onClick = { confirmRestart = false; app.command("restart") }) { Text("Riavvia") }
+                TextButton(onClick = {
+                    confirmRestart = false
+                    app.command(MonitorAction.Restart)
+                }, enabled = app.live != null && !app.commandBusy) { Text("Riavvia") }
             },
             dismissButton = { TextButton(onClick = { confirmRestart = false }) { Text("Annulla") } }
         )
@@ -212,7 +228,7 @@ private fun ScrollContent(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ConnectionStatus(app: MainActivity, connecting: Boolean, retry: () -> Unit, restart: () -> Unit) {
+private fun ConnectionStatus(app: MainActivity, connecting: Boolean, restart: () -> Unit) {
     val now = app.live
     Text(if (connecting) "Connessione alla vettura" else "Stato del monitor", style = MaterialTheme.typography.headlineSmall)
     Text(app.wifiStatus)
@@ -246,10 +262,32 @@ private fun ConnectionStatus(app: MainActivity, connecting: Boolean, retry: () -
             it.wait.takeIf { ms -> ms > 0 }?.let { ms -> "${(ms + 999) / 1000} s" }
         ).joinToString(" · "))
         if (it.restartWait > 0) Text("Riavvio automatico tra ${(it.restartWait + 999) / 1000} s")
+        val acquisition = when {
+            it.running -> "Acquisizione in corso"
+            it.waiting -> "Attesa della fine della lettura"
+            else -> "Acquisizione ferma"
+        }
+        Text(acquisition)
+        val recording = when (it.recording) {
+            "initializing" -> "Preparazione dell’archivio"
+            "pending" -> "In attesa dei campioni da registrare"
+            "recording" -> "Registrazione del viaggio in corso"
+            "closing" -> "Salvataggio del viaggio"
+            else -> ""
+        }
+        if (recording.isNotEmpty()) Text(recording)
         if (it.storageError != null) Text("Errore di scrittura: ${it.storageError}", color = MaterialTheme.colorScheme.error)
     }
-    OutlinedButton(onClick = retry, enabled = app.wifiConfigured) { Text("Riprova collegamento") }
-    OutlinedButton(onClick = restart, enabled = now != null) { Text("Riavvia monitor") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { app.command(MonitorAction.Start) }, enabled = now?.canStart == true && !app.commandBusy) {
+            Text("Avvia")
+        }
+        OutlinedButton(onClick = { app.command(MonitorAction.Stop) },
+            enabled = now?.canStop == true && !app.commandBusy) { Text("Stop") }
+    }
+    OutlinedButton(onClick = { app.command(MonitorAction.Retry) },
+        enabled = app.wifiConfigured && !app.commandBusy) { Text("Riprova collegamento") }
+    OutlinedButton(onClick = restart, enabled = now != null && !app.commandBusy) { Text("Riavvia monitor") }
 }
 
 @Composable
@@ -376,7 +414,9 @@ private fun Series(samples: List<Sample>, index: Int) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TripDetail(trip: Trip, data: TripData?, back: () -> Unit, export: (Boolean) -> Unit) {
+private fun TripDetail(
+    trip: Trip, data: TripData?, readFailed: Boolean, back: () -> Unit, retry: () -> Unit, export: (Boolean) -> Unit
+) {
     var visible by remember(trip) { mutableStateOf(setOf(0, 1)) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -409,7 +449,14 @@ private fun TripDetail(trip: Trip, data: TripData?, back: () -> Unit, export: (B
                     }
                 }
             }
-        } else item { Text("Caricamento del viaggio…") }
+        } else item {
+            if (readFailed) {
+                Text("Impossibile leggere il viaggio salvato", color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = retry) { Text("Riprova") }
+            } else {
+                Text("Caricamento del viaggio…")
+            }
+        }
     }
 }
 

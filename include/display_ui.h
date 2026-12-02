@@ -152,7 +152,7 @@ struct PageView {
  unsigned gear=0;
  bool fresh=false;
 };
-// A future OLED/TFT renderer consumes PageView without changing acquisition.
+// A physical renderer consumes PageView without changing acquisition.
 struct Renderer { virtual ~Renderer()=default; virtual void present(const PageView&)=0; };
 
 class Model {
@@ -189,14 +189,15 @@ inline uint8_t digitSegments(char symbol) {
  return symbol=='-'?0x40:0;
 }
 // Production gear indication: unknown is '-', never N/R/0 or gears 6..9.
+inline char gearSymbol(unsigned gear) { return gear>=1 && gear<=5?char('0'+gear):'-'; }
 inline uint8_t gearSegments(unsigned gear) {
- return digitSegments(gear>=1 && gear<=5?char('0'+gear):'-');
+ return digitSegments(gearSymbol(gear));
 }
 inline bool digitSegmentLevel(char symbol,unsigned segment,bool commonAnode) {
  const bool on=segment<7 && (digitSegments(symbol)&(1u<<segment));
  return commonAnode?!on:on;
 }
 inline bool segmentLevel(unsigned gear,unsigned segment,bool commonAnode) {
- return digitSegmentLevel(gear>=1 && gear<=5?char('0'+gear):'-',segment,commonAnode);
+ return digitSegmentLevel(gearSymbol(gear),segment,commonAnode);
 }
 } // namespace DisplayUi

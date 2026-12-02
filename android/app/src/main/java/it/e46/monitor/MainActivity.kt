@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -54,7 +55,19 @@ internal class MainActivity : ComponentActivity() {
         private set
     var trips by mutableStateOf(emptyList<Trip>())
         private set
+    var selectedTrip by mutableStateOf<Trip?>(null)
+        private set
     var tripData by mutableStateOf<TripData?>(null)
+        private set
+    var tripReadFailed by mutableStateOf(false)
+        private set
+    var tripsLoaded by mutableStateOf(false)
+        private set
+    var syncRunning by mutableStateOf(false)
+        private set
+    var syncMessage by mutableStateOf("")
+        private set
+    var commandBusy by mutableStateOf(false)
         private set
     var live by mutableStateOf<Live?>(null)
         private set
@@ -76,8 +89,10 @@ internal class MainActivity : ComponentActivity() {
     val wifiConfigured get() = prefs.contains("wifi_password")
     private var liveExpiry = 0L
     private var token = ""
-    private var selectedTrip: Trip? = null
+    private var tripRead: Job? = null
+    private var syncRequested = false
     private var boot = ""
+    private var after = 0L
     private var copied: Pair<Uri, List<Trip>>? = null
 
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -112,9 +127,19 @@ internal class MainActivity : ComponentActivity() {
             emptyList()
         }
         folder = prefs.getString("folder", null)?.let(Uri::parse)
+        savedInstanceState?.let { state ->
+            state.getString("selectedTrip")?.let { inspectTrip(Trip(JSONObject(it))) }
+            state.getString("exportTrip")?.let {
+                pendingExport = Export(Trip(JSONObject(it)), state.getBoolean("exportHtml"))
+            }
+        }
         setContent { MonitorScreen(this) }
         perform("Viaggi", "Archivio locale illeggibile") {
-            trips = withContext(Dispatchers.IO) { store.list() }
+            try {
+                reloadTrips()
+            } finally {
+                tripsLoaded = true
+            }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -130,14 +155,25 @@ internal class MainActivity : ComponentActivity() {
                         live = null
                         fresh = false
                         token = ""
+                        syncRequested = false
                         if (connected != null) poll(MonitorApi(connected))
                     }
                 } finally {
                     network.disconnect()
                     live = null
                     fresh = false
+                    syncRequested = false
                 }
             }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        selectedTrip?.let { outState.putString("selectedTrip", it.json().toString()) }
+        pendingExport?.let {
+            outState.putString("exportTrip", it.trip.json().toString())
+            outState.putBoolean("exportHtml", it.html)
         }
     }
 
@@ -168,42 +204,48 @@ internal class MainActivity : ComponentActivity() {
     }
 
     private suspend fun poll(api: MonitorApi) = coroutineScope {
-        var after = 0L
         var staleMs = 3000L
+        var historyMs = 600000L
         var syncStarted = 0L
         var capturedState = ""
         var sync = launch { }
         while (isActive) {
-            val started = SystemClock.elapsedRealtime()
             try {
                 if (token.isEmpty()) {
                     val config = withContext(Dispatchers.IO) { api.get("/api/config") }
                     fields = config.getJSONArray("fields").objects().map(::Field)
                     prefs.edit().putString("fields", config.getJSONArray("fields").toString()).apply()
                     staleMs = config.getLong("staleMs")
+                    historyMs = config.optLong("historyMs", 600000L)
                     token = config.getString("token")
                     log.exclude("ESP32", token)
                 }
+                val started = SystemClock.elapsedRealtime()
                 val json = withContext(Dispatchers.IO) { api.get("/api/live?boot=$boot&after=$after") }
                 val nextBoot = json.getString("boot")
-                if (boot != nextBoot) {
-                    if (boot.isNotEmpty()) token = ""
+                if (boot.isNotEmpty() && boot != nextBoot) {
+                    sync.cancel()
                     boot = nextBoot
                     after = 0
                     history = emptyList()
                     latest = null
+                    live = null
+                    fresh = false
+                    token = ""
+                    continue
                 }
-                val samples = json.getJSONArray("samples").objects().map(::Sample)
-                after = samples.lastOrNull()?.sequence ?: after
                 val boardNow = json.getLong("now")
-                history = (history + samples).filter { boardNow - it.at <= 600000 }.takeLast(620)
+                val next = Live(json)
                 val current = json.optJSONObject("latest")?.let(::Sample)
+                val samples = json.getJSONArray("samples").objects().map(::Sample).filter { it.sequence > after }
+                boot = nextBoot
+                after = samples.lastOrNull()?.sequence ?: after
+                history = (history + samples).filter { boardNow - it.at <= historyMs }.takeLast(620)
                 if (current != null) {
                     latest = current
                     liveExpiry = started + (staleMs - (boardNow - current.at)).coerceIn(0, staleMs)
                 }
                 fresh = current != null && SystemClock.elapsedRealtime() < liveExpiry
-                val next = Live(json)
                 val old = live
                 live = next
                 val summary = "${next.ready}/${next.ecu}/${next.phase}/${next.attempt}/${next.reason}"
@@ -211,21 +253,23 @@ internal class MainActivity : ComponentActivity() {
                     log.record("INFO", "Vettura", "USB=${next.ready} ECU=${next.ecu} fase=${next.phase} tentativo=${next.attempt} motivo=${next.reason}")
                     capturedState = summary
                 }
-                next.storageError?.let { log.record("ERROR", "ESP32", "Scrittura del viaggio: $it") }
+                if (next.storageError != old?.storageError)
+                    next.storageError?.let { log.record("ERROR", "ESP32", "Scrittura del viaggio: $it") }
                 if (next.fault != 0L && prefs.getLong("esp_fault", 0) != next.fault) {
                     val reason = when ((next.fault shr 8) and 255) {
                         1L -> "Guasto USB"
                         2L -> "Riavvio richiesto"
-                    3L -> "Guasto FTDI"
-                    4L -> "Errore di trasporto DS2 su USB"
+                        3L -> "Guasto FTDI"
+                        4L -> "Errore di trasporto DS2 su USB"
                         else -> "Guasto monitor"
                     }
                     log.record("WARN", "ESP32", "$reason, riavvii automatici ${next.fault and 255}")
                     prefs.edit().putLong("esp_fault", next.fault).apply()
                 }
                 val closed = old?.recording in setOf("recording", "closing") && next.recording == "idle"
-                if (!sync.isActive && token.isNotEmpty() &&
-                    (old == null || closed || started - syncStarted >= 15000)) {
+                if (old == null || closed) syncRequested = true
+                if (sync.isCompleted && (syncRequested || started - syncStarted >= 15000)) {
+                    syncRequested = false
                     syncStarted = started
                     val catalog = fields
                     sync = launch { syncTrips(api, catalog) }
@@ -241,28 +285,47 @@ internal class MainActivity : ComponentActivity() {
                 token = ""
                 live = null
                 fresh = false
+                syncRequested = false
                 sync.cancel()
             }
             delay(850)
         }
     }
 
+    fun refreshTrips() {
+        if (live != null && !syncRunning) syncRequested = true
+    }
+
+    private suspend fun reloadTrips() {
+        trips = withContext(Dispatchers.IO) { tripWrites.withLock { store.list() } }
+    }
+
     private suspend fun syncTrips(api: MonitorApi, catalog: List<Field>) {
+        syncRunning = true
         try {
-            withContext(Dispatchers.IO) { tripWrites.withLock { store.synchronize(api, catalog) } }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            log.record("WARN", "Sincronizzazione", "Trasferimento interrotto", error)
-        }
-        trips = withContext(Dispatchers.IO) { store.list() }
-        try {
+            val downloaded = try {
+                withContext(Dispatchers.IO) { tripWrites.withLock { store.synchronize(api, catalog) } }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.record("WARN", "Sincronizzazione", "Trasferimento interrotto", error)
+                null
+            }
+            reloadTrips()
+            syncMessage = when (downloaded) {
+                null -> "Sincronizzazione interrotta. Riprova."
+                0 -> "Archivio aggiornato"
+                1 -> "Scaricato 1 viaggio"
+                else -> "Scaricati $downloaded viaggi"
+            }
             folder?.let { copyTrips(it) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            log.record("ERROR", "Scrittura", "Copia nella cartella selezionata fallita", error)
-            notice = "Copia dei viaggi fallita. Controlla la cartella in Impostazioni."
+            log.record("ERROR", "Viaggi", "Aggiornamento dell’archivio fallito", error)
+            syncMessage = "Aggiornamento dell’archivio fallito. Vedi Diagnostica."
+        } finally {
+            syncRunning = false
         }
     }
 
@@ -273,18 +336,28 @@ internal class MainActivity : ComponentActivity() {
         if (folder == uri) copied = expected
     }
 
-    fun command(action: String) {
+    fun command(action: MonitorAction) {
+        if (commandBusy) return
         val connected = network.network
         val key = token
-        if (connected == null || key.isEmpty()) {
-            if (action == "retry") requestWifi()
+        if (connected == null || live == null || key.isEmpty()) {
+            if (action == MonitorAction.Retry) requestWifi()
+            else notice = "Monitor non raggiungibile"
             return
         }
-        perform("Recupero", "Conferma dal monitor non ricevuta") {
-            val response = withContext(Dispatchers.IO) { MonitorApi(connected).command(action, key) }
-            if (!response.optBoolean("accepted")) throw IOException("Comando in attesa")
-            notice = if (action == "restart") "Riavvio richiesto" else "Collegamento in verifica"
-            log.record("INFO", "Recupero", "Comando $action accettato dal monitor")
+        commandBusy = true
+        perform("Monitor", "Conferma dal monitor non ricevuta") {
+            try {
+                val response = withContext(Dispatchers.IO) { MonitorApi(connected).command(action, key) }
+                if (!response.optBoolean("accepted")) throw IOException("Comando in attesa")
+                notice = action.confirmation
+                log.record("INFO", "Monitor", "Comando ${action.path} accettato")
+            } catch (error: MonitorHttpException) {
+                if (error.status != 409) throw error
+                notice = "Comando non disponibile nello stato attuale del monitor"
+            } finally {
+                commandBusy = false
+            }
         }
     }
 
@@ -304,18 +377,33 @@ internal class MainActivity : ComponentActivity() {
     fun chooseFolder() = pickFolder.launch(folder)
 
     fun inspectTrip(trip: Trip) {
+        tripRead?.cancel()
         selectedTrip = trip
         tripData = null
-        perform("Viaggi", "Lettura del viaggio fallita") {
-            val result = withContext(Dispatchers.IO) { store.read(trip) }
-            if (selectedTrip == trip) tripData = result
+        tripReadFailed = false
+        tripRead = lifecycleScope.launch {
+            try {
+                tripData = withContext(Dispatchers.IO) { store.read(trip) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.record("ERROR", "Viaggi", "Lettura del viaggio fallita", error)
+                tripReadFailed = true
+            }
         }
     }
 
     fun exportTrip(trip: Trip, html: Boolean) {
-        pendingExport = Export(trip, html)
+        if (pendingExport != null) return
         val name = "e46-viaggio-${trip.id}." + if (html) "html" else "csv"
-        if (html) htmlExport.launch(name) else csvExport.launch(name)
+        pendingExport = Export(trip, html)
+        try {
+            if (html) htmlExport.launch(name) else csvExport.launch(name)
+        } catch (error: android.content.ActivityNotFoundException) {
+            pendingExport = null
+            log.record("ERROR", "Scrittura", "Selezione del file non disponibile", error)
+            notice = "Selezione del file non disponibile"
+        }
     }
 
     private fun export(uri: Uri?) {
@@ -385,12 +473,18 @@ internal class MainActivity : ComponentActivity() {
 
 internal data class Live(
     val ready: Boolean, val ecu: Boolean, val phase: String, val attempt: Int, val wait: Long,
-    val fault: Long, val restartWait: Long, val reason: String, val recording: String, val storageError: String?
+    val fault: Long, val restartWait: Long, val reason: String, val recording: String, val storageError: String?,
+    val running: Boolean, val waiting: Boolean, val locked: Boolean, val state: String
 ) {
+    val canStart get() = ready && !running && !waiting && !locked &&
+        recording !in setOf("initializing", "pending", "recording", "closing")
+    val canStop get() = state != "stopping" && (running || waiting)
+
     constructor(json: JSONObject) : this(
         json.getBoolean("ready"), json.optBoolean("ecuResponding", !json.isNull("latest")),
         json.optString("recovery"), json.optInt("recoveryAttempt"), json.optLong("recoveryWaitMs"),
         json.optLong("lastFault"), json.optLong("restartWaitMs"), json.optString("reason"), json.optString("recording"),
-        if (json.isNull("storageError")) null else json.optString("storageError")
+        json.optString("storageError").takeUnless { json.isNull("storageError") || it.isBlank() },
+        json.optBoolean("running"), json.optBoolean("waiting"), json.optBoolean("locked"), json.optString("state")
     )
 }

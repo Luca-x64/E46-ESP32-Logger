@@ -53,22 +53,54 @@ def validate(config):
     def require(ok, message):
         if not ok:
             raise ValueError(message)
-    require(isinstance(config, dict) and set(config) == {'schema', 'button', 'gear_digit', 'pages'}, 'Invalid display configuration keys')
-    require(config['schema'] == 1, 'Unsupported display schema')
+    required = {'schema', 'button', 'gear_digit', 'pages'}
+    require(isinstance(config, dict) and required <= set(config) <= required | {'oled'},
+            'Invalid display configuration keys')
+    require(type(config['schema']) is int and config['schema'] == 1, 'Unsupported display schema')
     button, digit, pages = config['button'], config['gear_digit'], config['pages']
-    require(isinstance(button, dict) and set(button) == {'gpio', 'debounce_ms'}, 'Invalid button configuration')
-    require(button['gpio'] == -1 or valid_pin(button['gpio']), 'Button GPIO reserved or invalid')
-    require(type(button['debounce_ms']) is int and 10 <= button['debounce_ms'] <= 200, 'Debounce must be 10..200 ms')
+    button_keys = {'gpio', 'debounce_ms'}
+    require(isinstance(button, dict) and button_keys <= set(button) <= button_keys | {'active_low'},
+            'Invalid button configuration')
+    require(type(button['gpio']) is int and (button['gpio'] == -1 or valid_pin(button['gpio'])),
+            'button.gpio: use -1 or an available GPIO')
+    require(type(button.get('active_low', True)) is bool, 'button.active_low: use true or false')
+    require(type(button['debounce_ms']) is int and 10 <= button['debounce_ms'] <= 200,
+            'button.debounce_ms: use 10..200')
     require(isinstance(digit, dict) and set(digit) == {'enabled', 'common', 'segments'}, 'Invalid digit configuration')
     require(type(digit['enabled']) is bool and digit['common'] in ('anode', 'cathode'), 'Invalid digit enable/polarity')
     require(isinstance(digit['segments'], dict) and set(digit['segments']) == set('abcdefg'), 'Specify segments a..g')
-    pins = [button['gpio']] if button['gpio'] >= 0 else []
+    pins = {}
+
+    def reserve(key, pin):
+        require(pin not in pins, f'{key}: GPIO{pin} already assigned to {pins.get(pin)}')
+        pins[pin] = key
+
+    if button['gpio'] >= 0:
+        reserve('button.gpio', button['gpio'])
+    if 'oled' in config:
+        oled = config['oled']
+        oled_keys = {'enabled', 'scl', 'sda'}
+        require(isinstance(oled, dict) and oled_keys <= set(oled) <= oled_keys | {'address', 'rotate_ms'},
+                'Invalid OLED configuration')
+        require(type(oled['enabled']) is bool, 'oled.enabled: use true or false')
+        address = oled.get('address', 0)
+        require(type(address) is int and address in (0, 60, 61), 'oled.address: use 0 (auto), 60 or 61')
+        rotate = oled.get('rotate_ms', 8000)
+        require(type(rotate) is int and (rotate == 0 or 1000 <= rotate <= 600000),
+                'oled.rotate_ms: use 0 or 1000..600000')
+        for signal in ('scl', 'sda'):
+            pin = oled[signal]
+            require(valid_pin(pin) or (not oled['enabled'] and type(pin) is int and pin == -1),
+                    f'oled.{signal}: assign an available GPIO before enabling the OLED')
+            if oled['enabled']:
+                reserve(f'oled.{signal}', pin)
     for segment, pin in digit['segments'].items():
-        require(type(pin) is int and (pin == -1 or valid_segment_pin(segment, pin)), 'Segment GPIO reserved or invalid')
+        key = f'gear_digit.segments.{segment}'
+        require(type(pin) is int and (pin == -1 or valid_segment_pin(segment, pin)),
+                f'{key}: use -1 or an available GPIO')
         if digit['enabled']:
-            require(valid_segment_pin(segment, pin), 'Enabled digit requires all seven GPIOs')
-            pins.append(pin)
-    require(len(set(pins)) == len(pins), 'GPIO assignments overlap')
+            require(pin >= 0, f'{key}: assign a GPIO before enabling the digit')
+            reserve(key, pin)
     require(isinstance(pages, list) and 1 <= len(pages) <= 16, 'Configure 1..16 pages')
     ids = set()
     for page in pages:
@@ -89,6 +121,10 @@ def config_id(config):
     return hashlib.sha256(json.dumps(config, sort_keys=True, ensure_ascii=True).encode()).hexdigest()[:12]
 
 
+def pages_id(config):
+    return config_id(config['pages'])
+
+
 def generate_header(config):
     # Reuse PC estimator constants, avoiding a second independent calibration.
     import ms42_gear as gear
@@ -100,14 +136,19 @@ def generate_header(config):
         pages.append('{' + f'{quote(page["id"])},{quote(page["title"])},{quote(page["layout"])},{{{fields}}},{len(page["fields"])}' + '}')
     metadata = ',\n'.join('{' + ','.join((quote(key), quote(label), quote(unit), str(decimals), quote(note))) + '}' for key, (label, unit, decimals, note) in FIELDS.items())
     digit = config['gear_digit']
+    oled = config.get('oled', {'enabled': False, 'scl': -1, 'sda': -1})
     return '\n'.join([
         '// Generated by scripts/display_config.py; edit config/display.json instead.',
         '#pragma once', '#include <cstddef>', 'namespace DisplayConfig {',
-        f'inline constexpr const char* id={quote(config_id(config))};',
+        f'inline constexpr const char* id={quote(config_id(config))}, *pagesId={quote(pages_id(config))};',
         f'inline constexpr int buttonPin={config["button"]["gpio"]};',
         f'inline constexpr unsigned debounceMs={config["button"]["debounce_ms"]};',
+        f'inline constexpr bool buttonActiveLow={str(config["button"].get("active_low", True)).lower()};',
         f'inline constexpr bool digitEnabled={str(digit["enabled"]).lower()}, commonAnode={str(digit["common"] == "anode").lower()};',
         'inline constexpr int segmentPins[]={' + ','.join(str(digit['segments'][s]) for s in 'abcdefg') + '};',
+        f'inline constexpr bool oledEnabled={str(oled["enabled"]).lower()};',
+        f'inline constexpr int oledScl={oled["scl"]}, oledSda={oled["sda"]};',
+        f'inline constexpr unsigned oledAddress={oled.get("address", 0)}, oledRotateMs={oled.get("rotate_ms", 8000)};',
         'struct Field {const char *key,*label,*unit; unsigned decimals; const char* note;};',
         'enum class FieldId {' + ','.join(keys) + '};',
         'inline constexpr Field fields[]={' + metadata + '};',
@@ -142,7 +183,10 @@ def main():
     parser.add_argument('--header', type=Path)
     parser.add_argument('--move-page', nargs=2, metavar=('ID', 'POSITION'))
     args = parser.parse_args()
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     if args.move_page:
         page_id, position = args.move_page
         position = int(position)

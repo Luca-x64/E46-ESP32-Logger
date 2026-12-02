@@ -91,9 +91,18 @@ internal class MonitorNetwork(
     }
 }
 
+internal enum class MonitorAction(val path: String, val confirmation: String) {
+    Start("start", "Acquisizione avviata"),
+    Stop("stop", "Arresto dell’acquisizione richiesto"),
+    Retry("retry", "Collegamento in verifica"),
+    Restart("restart", "Riavvio richiesto")
+}
+
+internal class MonitorHttpException(val status: Int) : IOException("HTTP $status")
+
 internal class MonitorApi(private val network: Network) {
     fun get(path: String): JSONObject = request(path)
-    fun command(action: String, token: String): JSONObject = request("/api/$action", token)
+    fun command(action: MonitorAction, token: String): JSONObject = request("/api/${action.path}", token)
 
     private fun request(path: String, token: String? = null): JSONObject {
         val connection = network.openConnection(URL("http://192.168.4.1$path")) as HttpURLConnection
@@ -106,7 +115,7 @@ internal class MonitorApi(private val network: Network) {
                 connection.setRequestProperty("X-E46-Token", token)
             }
             val status = connection.responseCode
-            if (status !in 200..299) throw IOException("HTTP $status")
+            if (status !in 200..299) throw MonitorHttpException(status)
             return connection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
         } finally {
             connection.disconnect()

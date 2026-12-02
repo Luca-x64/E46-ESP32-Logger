@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from display_config import load_config, validate, generate_header, config_id
+from display_config import load_config, validate, generate_header, config_id, pages_id
 from display_output import JsonPageRenderer
 from ms42_dashboard import Dashboard
 
@@ -53,7 +53,7 @@ class DisplayTests(unittest.TestCase):
             d.feed(f'MS42_MONITOR state=running ready=yes samples={sample} data=fresh age_ms=0 gear={gear}', sample)
             d.feed('MS42_DATA rpm=2000 speed_kph=16', sample)
             self.assertEqual(d.gear_value, gear or None)
-            self.assertIn('Marcia: ESP32 / digit', d.render(sample))
+            self.assertIn('Marcia: ESP32', d.render(sample))
         self.assertNotRegex(d.render(7), r'Marcia stimata\s+4\b')
         for field in ('gear=6', 'gear=-1', 'gear=invalid', ''):
             d.feed(f'MS42_MONITOR state=running ready=yes samples=5 data=fresh age_ms=0 {field}', 8)
@@ -75,13 +75,35 @@ class DisplayTests(unittest.TestCase):
         self.assertEqual(json.loads(JsonPageRenderer().render(view)), view)
         self.assertTrue(all(c['value'] is None for c in d.view(4)['cells']))
 
+    def test_page_sync_matches_across_different_gpio_profiles(self):
+        dashboard = Dashboard()
+        wired = copy.deepcopy(dashboard.config)
+        wired['button']['gpio'] = 1 if wired['button']['gpio'] != 1 else 2
+        self.assertNotEqual(config_id(wired), config_id(dashboard.config))
+        dashboard.feed(f'UI_STATE config={config_id(wired)} pages={pages_id(wired)} page=carburazione', 0)
+        self.assertEqual(dashboard.page_index, 2)
+        wired['pages'].reverse()
+        dashboard.feed(f'UI_STATE config={config_id(wired)} pages={pages_id(wired)} page=temperature', 0)
+        self.assertIn('diversa', dashboard.notice)
+        self.assertEqual(dashboard.page_index, 2)
+
+    @staticmethod
+    def wired_config():
+        config = load_config()
+        config['button'] = dict(gpio=4, debounce_ms=35, active_low=True)
+        config['oled'] = dict(enabled=True, scl=5, sda=6, address=60, rotate_ms=8000)
+        config['gear_digit'] = dict(enabled=True, common='anode',
+                                   segments=dict(a=13, b=14, c=10, d=9, e=8, f=12, g=11))
+        return config
+
     def test_config_validation_rejects_bad_pins_and_pages(self):
-        for group, key, value in [('button', 'gpio', 19), ('button', 'debounce_ms', -1),
-                                  ('gear_digit', 'common', 'unknown')]:
-            config = load_config(); config[group][key] = value
+        for group, key, value in [('button', 'gpio', 19), ('button', 'gpio', -1.0), ('button', 'debounce_ms', -1),
+                                  ('button', 'active_low', 1), ('gear_digit', 'common', 'unknown'),
+                                  ('oled', 'address', 62), ('oled', 'rotate_ms', 500)]:
+            config = self.wired_config(); config[group][key] = value
             with self.assertRaises(ValueError): validate(config)
         for pin in (4, 13, 19, 43, 46, -1, 99):
-            config = load_config(); config['button']['gpio'] = 4
+            config = self.wired_config()
             config['gear_digit']['segments']['g'] = pin
             with self.assertRaises(ValueError): validate(config)
         for field, value in [('id', 'bad id'), ('layout', 'unknown'), ('fields', ['invented'])]:
@@ -90,10 +112,44 @@ class DisplayTests(unittest.TestCase):
         config = load_config(); config['pages'].append(copy.deepcopy(config['pages'][0]))
         with self.assertRaises(ValueError): validate(config)
 
-    def test_reported_wiring_and_button_enabled(self):
-        config = load_config()
-        self.assertEqual(config['button']['gpio'], 4)
-        self.assertEqual(config['gear_digit']['segments'], dict(a=13, b=14, c=10, d=9, e=3, f=12, g=11))
+    def test_unassigned_peripherals_and_optional_settings(self):
+        config = self.wired_config()
+        config['button']['gpio'] = -1
+        config['oled'].update(enabled=False, sda=-1, scl=-1)
+        config['gear_digit']['enabled'] = False
+        config['gear_digit']['segments'] = dict.fromkeys('abcdefg', -1)
+        validate(config)
+        for peripheral in ('oled', 'gear_digit'):
+            bad = copy.deepcopy(config)
+            bad[peripheral]['enabled'] = True
+            with self.assertRaisesRegex(ValueError, peripheral): validate(bad)
+        del config['oled']
+        del config['button']['active_low']
+        validate(config)
+
+    def test_all_peripherals_and_pin_conflicts(self):
+        config = self.wired_config()
+        config['button']['active_low'] = False
+        config['oled']['rotate_ms'] = 0
+        config['gear_digit']['common'] = 'cathode'
+        validate(config)
+        header = generate_header(config)
+        for setting in ('buttonPin=4', 'buttonActiveLow=false', 'oledScl=5, oledSda=6',
+                        'oledAddress=60, oledRotateMs=0', 'digitEnabled=true, commonAnode=false'):
+            self.assertIn(setting, header)
+        for conflict in ('button', 'digit', 'oled'):
+            candidate = copy.deepcopy(config)
+            if conflict == 'button':
+                candidate['button']['gpio'] = 5
+            elif conflict == 'digit':
+                candidate['gear_digit']['enabled'] = True
+                candidate['gear_digit']['segments']['e'] = 6
+            else:
+                candidate['oled']['sda'] = 5
+            with self.assertRaisesRegex(ValueError, 'already assigned'): validate(candidate)
+
+    def test_optional_digit_wiring(self):
+        config = self.wired_config()
         for segment in 'abcdefg':
             candidate = copy.deepcopy(config)
             candidate['gear_digit']['segments'][segment] = 3

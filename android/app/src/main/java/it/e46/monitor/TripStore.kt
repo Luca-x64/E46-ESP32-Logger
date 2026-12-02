@@ -44,12 +44,18 @@ internal class TripStore(private val context: Context, private val log: Diagnost
     fun read(trip: Trip): TripData = archive(trip).bufferedReader().use { reader ->
         val header = JSONObject(reader.readLine())
         val fields = header.getJSONArray("fields").objects().map(::Field)
-        TripData(trip, fields, reader.lineSequence().map { Sample(JSONObject(it)) }.toList())
+        check(Trip(header.getJSONObject("trip")) == trip) { "I metadati del viaggio sono cambiati" }
+        val samples = reader.lineSequence().map { Sample(JSONObject(it)) }.toList()
+        check(samples.size == trip.count && samples.all { it.values.size == fields.size }) {
+            "Viaggio incompleto o illeggibile"
+        }
+        TripData(trip, fields, samples)
     }
 
-    suspend fun synchronize(api: MonitorApi, fields: List<Field>) {
+    suspend fun synchronize(api: MonitorApi, fields: List<Field>): Int {
         check(directory.isDirectory || directory.mkdirs()) { "Cartella viaggi indisponibile" }
         var before = ""
+        var downloaded = 0
         val currentIds = mutableSetOf<String>()
         val local = list().associateBy(Trip::id).toMutableMap()
         do {
@@ -61,8 +67,16 @@ internal class TripStore(private val context: Context, private val log: Diagnost
             for (trip in trips) {
                 currentIds += trip.id
                 if (local[trip.id] == trip) continue
-                download(api, trip, fields)
-                local[trip.id] = trip
+                try {
+                    download(api, trip, fields)
+                    local[trip.id] = trip
+                    downloaded++
+                } catch (error: MonitorHttpException) {
+                    if (error.status != 404) throw error
+                    // Firmware may evict a trip after listing it while it records a new one.
+                    currentIds.remove(trip.id)
+                    log.record("INFO", "Sincronizzazione", "Viaggio ${trip.id} rimosso dal monitor")
+                }
             }
             val next = page.getJSONArray("trips").objects().lastOrNull()?.getString("id")
             if (page.getBoolean("more")) require(next != null && next != before)
@@ -72,6 +86,7 @@ internal class TripStore(private val context: Context, private val log: Diagnost
         directory.listFiles { file -> file.isDirectory && file.name.endsWith(".part") }.orEmpty()
             .filter { it.name.removeSuffix(".part") !in currentIds }
             .forEach { it.deleteRecursively() }
+        return downloaded
     }
 
     private suspend fun download(api: MonitorApi, trip: Trip, fields: List<Field>) {

@@ -31,6 +31,8 @@ add_custom_target(display_config ALL
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_host_test(display_ui_tests tests/display_ui_tests.cpp)
 add_dependencies(display_ui_tests display_config)
+add_host_test(ssd1309_tests tests/ssd1309_tests.cpp)
+add_dependencies(ssd1309_tests display_config)
 add_test(NAME dashboard_tests
   COMMAND ${Python3_EXECUTABLE} -m unittest discover
           -s ${CMAKE_CURRENT_SOURCE_DIR}/tests -p test_*.py -v)

@@ -8,7 +8,7 @@ import time
 from ms42_terminal import TerminalKeyboard
 from ms42_recording import DEFAULT_LOG_DIR, RealtimeLog, send_command
 from ms42_gear import GearEstimator, DIFFERENTIAL_RATIO, GEAR_RATIOS
-from display_config import DEFAULT_CONFIG, FIELDS, config_id, load_config
+from display_config import DEFAULT_CONFIG, FIELDS, config_id, load_config, pages_id
 from display_output import ConsolePageRenderer, JsonPageRenderer, page_view
 
 
@@ -18,6 +18,7 @@ class Dashboard:
         self.page_index = 0
         self.page_renderer = renderer or ConsolePageRenderer()
         self.board_config = None
+        self.board_pages = None
         self.status = {}
         self.values = {}
         self.status_at = None
@@ -30,11 +31,17 @@ class Dashboard:
         self.gear_from_mcu = False
         self.notice = 'In attesa della scheda. Nessun avvio automatico.'
 
+    def pages_match(self):
+        if self.board_pages is not None:
+            return self.board_pages == pages_id(self.config)
+        return self.board_config == config_id(self.config)
+
     def feed(self, line, now):
         fields = dict(re.findall(r'(\w+)=([^\s;]+)', line))
         if line.startswith('UI_STATE '):
             self.board_config = fields.get('config')
-            if self.board_config != config_id(self.config):
+            self.board_pages = fields.get('pages')
+            if not self.pages_match():
                 self.notice = 'Configurazione pagine diversa dalla scheda: ricompilare e caricare il firmware.'
                 return
             for index, page in enumerate(self.config['pages']):
@@ -109,7 +116,7 @@ class Dashboard:
 
     def next_page(self, port=None, recorder=None):
         if port is not None and self.board_config is not None:
-            if self.board_config != config_id(self.config):
+            if not self.pages_match():
                 self.notice = 'Pagine non sincronizzate: aggiornare il firmware prima di navigare.'
                 return
             send_command(port, 'n', recorder)
@@ -156,9 +163,9 @@ class Dashboard:
                                   for key in ('rx', 'tx', 'errors', 'dropped')) if connected else '--'),
             f'Log: {self.recording or "disattivati (demo)"}',
             '[N / Spazio] Pagina successiva  [L] Avvia letture  [S] Stop  [Q] Stop ed esci',
-            ('Pagine: configurazione MCU diversa' if self.board_config is not None and self.board_config != config_id(self.config)
+            ('Pagine: configurazione MCU diversa' if self.board_config is not None and not self.pages_match()
              else 'Pagine: sincronizzate con ESP32' if self.board_config else 'Pagine: locali; pulsante richiede firmware aggiornato'),
-            'Marcia: ' + ('ESP32 / digit' if self.gear_from_mcu else 'calcolo PC (demo o firmware precedente)'),
+            'Marcia: ' + ('ESP32' if self.gear_from_mcu else 'calcolo PC (demo o firmware precedente)'),
             self.notice,
         ])
 

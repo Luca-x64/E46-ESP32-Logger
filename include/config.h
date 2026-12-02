@@ -53,6 +53,6 @@ constexpr bool kEcho=true; // transceiver RX observes our own TX
 constexpr uint32_t kIdleMs=3000, kRetryMs=10000, kResponseMs=400;
 constexpr uint32_t kInterByteMs=5, kGapMs=25, pollMs=150;
 constexpr uint32_t staleMs=CAR_ENABLE_USB_MS42?3000:10000, cruiseFreshMs=500, wheelReleaseMs=250;
-constexpr uint32_t debounceMs=DisplayConfig::debounceMs, renderMs=1000;
+constexpr uint32_t renderMs=1000;
 constexpr bool rawLog=false; // bounded serial capture, may drop frames under load
 }

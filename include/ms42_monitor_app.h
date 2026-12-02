@@ -1,7 +1,8 @@
 #pragma once
 #include "usb_host_runtime.h"
 #include "ms42_monitor.h"
-#include "display_ui.h"
+#include "display_gpio.h"
+#include "oled_layout.h"
 #include "ms42_wifi.h"
 #ifdef CAR_ENABLE_MS42_WIFI
 #include "ms42_wifi_recovery.h"
@@ -17,31 +18,26 @@ bool wifiCommand(Ms42::Monitor& controller, Ms42::Command request, uint32_t now)
 Ms42::ConsoleCommands commands;
 DisplayUi::Model display;
 DisplayUi::Renderer* physicalRenderer=nullptr;
-// Attach a physical page renderer here; acquisition and navigation stay unchanged.
-void setPageRenderer(DisplayUi::Renderer* renderer){physicalRenderer=renderer;}
+OledLayout::PageCycle pageCycle(DisplayConfig::oledRotateMs);
+DisplayGpio::Digit digit;
+bool rotatePages=false;
+void setPageRenderer(DisplayUi::Renderer* renderer,bool rotate){
+ physicalRenderer=renderer;
+ rotatePages=rotate;
+}
 void renderPage() {
  const auto view=display.view();
- Serial.printf("UI_STATE config=%s page=%s index=%u count=%u gear=%u\n",DisplayConfig::id,view.page->id,
+ Serial.printf("UI_STATE config=%s pages=%s page=%s index=%u count=%u gear=%u\n",DisplayConfig::id,DisplayConfig::pagesId,view.page->id,
   unsigned(view.index+1),unsigned(view.count),view.gear);
  if(physicalRenderer)physicalRenderer->present(view);
 }
-void nextPage(){display.next();renderPage();}
-void renderDigit() {
- if(!DisplayConfig::digitEnabled)return;
- static unsigned previous=999;
- const unsigned gear=display.gear();
- if(previous==gear)return;
- // Clear all segments first, then apply the new digit.
- for(int pin:DisplayConfig::segmentPins)digitalWrite(pin,DisplayConfig::commonAnode?HIGH:LOW);
- for(unsigned i=0;i<7;++i)digitalWrite(DisplayConfig::segmentPins[i],DisplayUi::segmentLevel(gear,i,DisplayConfig::commonAnode)?HIGH:LOW);
- previous=gear;
-}
+void nextPage(){pageCycle.reset(millis());display.next();renderPage();}
 uint32_t parserEpoch=0,published=0,reported=0;
+bool consoleUsbReady=false, displayFresh=false;
 void begin() {
- if(DisplayConfig::digitEnabled)for(int pin:DisplayConfig::segmentPins){
-  digitalWrite(pin,DisplayConfig::commonAnode?HIGH:LOW);pinMode(pin,OUTPUT);
- }
- renderDigit();renderPage();
+ digit.begin();
+ digit.showGear(display.gear());
+ renderPage();
 #ifdef CAR_ENABLE_MS42_WIFI
  constexpr const char* bootTx = "automatic_after_ftdi_ready";
 #else
@@ -84,11 +80,20 @@ void poll(car::Store& store) {
  const bool transportReady=UsbHostRuntime::healthy();
 #endif
  uint32_t now=millis();
- if(parserEpoch!=UsbHostRuntime::connectionEpoch){commands.reset();parserEpoch=UsbHostRuntime::connectionEpoch;}
  auto& host=UsbHostRuntime::ftdi;
+ const bool ready=transportReady && host.ready();
+ if(parserEpoch!=UsbHostRuntime::connectionEpoch || consoleUsbReady!=ready){
+  commands.reset();
+  parserEpoch=UsbHostRuntime::connectionEpoch;
+  consoleUsbReady=ready;
+ }
  monitor.poll(host,now,UsbHostRuntime::connectionEpoch,transportReady);
- display.update(monitor.snapshot(),monitor.fresh(now)&&monitor.linkValid(),monitor.samples(),monitor.at(),UsbHostRuntime::connectionEpoch);
- renderDigit();
+ const bool fresh=monitor.fresh(now);
+ display.update(monitor.snapshot(),fresh,monitor.samples(),monitor.at(),UsbHostRuntime::connectionEpoch);
+ if(physicalRenderer && (fresh!=displayFresh || monitor.samples()!=published))
+  physicalRenderer->present(display.view());
+ displayFresh=fresh;
+ digit.showGear(display.gear());
  if(!monitor.linkValid())Ms42::invalidateMs42(store);
  if(monitor.samples()!=published){
   Ms42::publishSnapshot(monitor.snapshot(),store,monitor.at());published=monitor.samples();
@@ -120,7 +125,7 @@ void poll(car::Store& store) {
 #endif
   Serial.printf("MS42_COMMAND accepted=%s state=%s reads=%lu; no_retry_or_rejected_command_queue\n",accepted?"yes":"no",monitor.state(),(unsigned long)monitor.attempts());
  }
- if(!UsbHostRuntime::healthy() || !host.ready())commands.reset();
+ if(rotatePages && pageCycle.advance(millis(),fresh))nextPage();
 #ifdef CAR_ENABLE_MS42_WIFI
  // Check again after console work, immediately before the next scheduled TX.
  Ms42Wifi::processCommand(monitor,now,wifiCommand);

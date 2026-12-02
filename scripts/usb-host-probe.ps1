@@ -5,10 +5,12 @@ param(
     [switch]$EnumerationOnly,
     [switch]$Ms42Read,
     [switch]$Ms42Monitor,
-    [switch]$DigitDemo
+    [switch]$Ms42Wifi,
+    [switch]$DigitDemo,
+    [switch]$OledDemo
 )
 $ErrorActionPreference = 'Stop'
-if (([int]$RestoreMain.IsPresent + [int]$EnumerationOnly.IsPresent + [int]$Ms42Read.IsPresent + [int]$Ms42Monitor.IsPresent + [int]$DigitDemo.IsPresent) -gt 1) { throw 'RestoreMain, EnumerationOnly, Ms42Read, Ms42Monitor and DigitDemo are mutually exclusive.' }
+if (([int]$RestoreMain.IsPresent + [int]$EnumerationOnly.IsPresent + [int]$Ms42Read.IsPresent + [int]$Ms42Monitor.IsPresent + [int]$DigitDemo.IsPresent + [int]$Ms42Wifi.IsPresent + [int]$OledDemo.IsPresent) -gt 1) { throw 'RestoreMain, EnumerationOnly, Ms42Read, Ms42Monitor, Ms42Wifi, DigitDemo and OledDemo are mutually exclusive.' }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $venvPython = Join-Path $projectRoot '.tools\venv\Scripts\python.exe'
 $oldCore = $env:PLATFORMIO_CORE_DIR
@@ -27,7 +29,7 @@ try {
         & $venvPython -m pip install --disable-pip-version-check --no-cache-dir 'platformio>=6,<7'
         if ($LASTEXITCODE -ne 0) { throw 'PlatformIO installation failed. Internet access is required.' }
     }
-    $buildEnvironment = if ($RestoreMain) { 'esp32s3' } elseif ($EnumerationOnly) { 'esp32s3-usb-enumeration' } elseif ($Ms42Read) { 'esp32s3-ms42-probe' } elseif ($Ms42Monitor) { 'esp32s3-ms42-monitor' } elseif ($DigitDemo) { 'esp32s3-digit-demo' } else { 'esp32s3-usb-probe' }
+    $buildEnvironment = if ($RestoreMain) { 'esp32s3' } elseif ($EnumerationOnly) { 'esp32s3-usb-enumeration' } elseif ($Ms42Read) { 'esp32s3-ms42-probe' } elseif ($Ms42Monitor) { 'esp32s3-ms42-monitor' } elseif ($Ms42Wifi) { 'esp32s3-ms42-wifi' } elseif ($DigitDemo) { 'esp32s3-digit-demo' } elseif ($OledDemo) { 'esp32s3-oled-demo' } else { 'esp32s3-usb-probe' }
     & $venvPython -m platformio run -e $buildEnvironment
     if ($LASTEXITCODE -ne 0) { throw 'Build failed; nothing has been uploaded.' }
     if ($Upload) {

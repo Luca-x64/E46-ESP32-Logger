@@ -1,21 +1,18 @@
 #include <Arduino.h>
-#include "display_ui.h"
+#include "display_gpio.h"
 
 // Dedicated bench firmware: no USB Host, FTDI, vehicle buses or button handling.
 static_assert(DisplayConfig::digitEnabled,"Enable the digit in config/display.json before building its bench demo");
+DisplayGpio::Digit digit;
 void showDigit(char symbol) {
- for(int pin:DisplayConfig::segmentPins)digitalWrite(pin,DisplayConfig::commonAnode?HIGH:LOW);
- for(unsigned i=0;i<7;++i)
-  digitalWrite(DisplayConfig::segmentPins[i],DisplayUi::digitSegmentLevel(symbol,i,DisplayConfig::commonAnode)?HIGH:LOW);
+ digit.show(symbol);
  Serial.printf("DIGIT_DEMO symbol=%c config=%s mask=%02X",symbol,DisplayConfig::id,unsigned(DisplayUi::digitSegments(symbol)));
  for(unsigned i=0;i<7;++i)Serial.printf(" %c=%d:%s",char('a'+i),DisplayConfig::segmentPins[i],DisplayUi::digitSegmentLevel(symbol,i,DisplayConfig::commonAnode)?"HIGH":"LOW");
  Serial.println();
 }
 void setup() {
  Serial.begin(115200);
- for(int pin:DisplayConfig::segmentPins){
-  digitalWrite(pin,DisplayConfig::commonAnode?HIGH:LOW);pinMode(pin,OUTPUT);
- }
+ digit.begin();
  Serial.println("DIGIT_DEMO boot synthetic_only=yes vehicle_io=absent button=ignored period_ms=1500 sequence=0123456789-");
 }
 void loop() {

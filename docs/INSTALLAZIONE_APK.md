@@ -1,29 +1,28 @@
 # Compilare e installare E46 Monitor su Android
 
-L’APK va compilato dal progetto. Il telefono deve avere **Android 10 o successivo**.
+Il progetto `android/` usa Kotlin e Jetpack Compose. Il telefono deve avere **Android 10 o successivo**. Per l’ultimo esito di build e collaudo vedi [Stato ed evidenze](STATO_E_VERIFICHE.md).
 
-## 1. Preparare il PC Windows
+## Preparare Windows
 
-1. Installa [Android Studio](https://developer.android.com/studio). Nel suo **SDK Manager** installa **Android SDK Platform 35**, **Android SDK Build-Tools 34.0.0** e **Android SDK Platform-Tools**.
-2. Installa un **JDK 17** e imposta la variabile d’ambiente `JAVA_HOME` sulla cartella del JDK. [Download Microsoft Build of OpenJDK](https://learn.microsoft.com/en-us/java/openjdk/download)
-3. Scarica [Gradle 8.9](https://gradle.org/releases/) ed estrailo in `%USERPROFILE%\tools`. Il file da eseguire sarà `%USERPROFILE%\tools\gradle-8.9\bin\gradle.bat`.
+1. Installa Android Studio. Nel suo **SDK Manager** installa **Android SDK Platform 35**, **Android SDK Build-Tools 34.0.0** e **Android SDK Platform-Tools**. [Android Studio](https://developer.android.com/studio)
+2. Installa un **JDK 17** e imposta `JAVA_HOME` sulla cartella del JDK. [Microsoft Build of OpenJDK](https://learn.microsoft.com/en-us/java/openjdk/download)
+3. Estrai **Gradle 8.9** in `%USERPROFILE%\tools`. Il comando sarà in `%USERPROFILE%\tools\gradle-8.9\bin\gradle.bat`. [Distribuzioni Gradle](https://gradle.org/releases/)
 
-## 2. Generare l’APK
+## Generare l’APK
 
-Apri PowerShell ed esegui i comandi qui sotto. Se lo SDK Manager mostra un percorso diverso per l’SDK, usa quel percorso in `ANDROID_HOME`.
+Apri PowerShell e raggiungi la radice del progetto. Adatta `ANDROID_HOME` al percorso indicato nello SDK Manager.
 
 ```powershell
 Set-Location "$env:USERPROFILE\Documents\E46-ESP32"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-& "$env:USERPROFILE\tools\gradle-8.9\bin\gradle.bat" -p android :app:assembleDebug
+& "$env:USERPROFILE\tools\gradle-8.9\bin\gradle.bat" -p android :app:assembleDebug :app:testDebugUnitTest
 ```
 
-Quando compare **BUILD SUCCESSFUL**, trovi l’APK in `android\app\build\outputs\apk\debug\app-debug.apk`.
+Dopo **BUILD SUCCESSFUL**, l’APK è in `android\app\build\outputs\apk\debug\app-debug.apk`.
 
-## 3. Installare l’APK sul telefono
+## Installare e provare
 
-1. Attiva **Opzioni sviluppatore → Debug USB** sul telefono. Collegalo al PC con un cavo dati e accetta la richiesta di autorizzazione sul telefono.
-2. Nella stessa finestra di PowerShell esegui i comandi seguenti. Verifica che `adb devices` mostri il telefono con stato `device` prima di installare l’APK.
+Attiva **Debug USB** nelle opzioni sviluppatore, collega un cavo dati e accetta l’autorizzazione sul telefono. Verifica che il dispositivo appaia con stato `device`. [Guida ADB](https://developer.android.com/tools/adb)
 
 ```powershell
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
@@ -31,4 +30,9 @@ $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
 & $adb install -r ".\android\app\build\outputs\apk\debug\app-debug.apk"
 ```
 
-Quando ADB mostra **Success**, apri **E46 Monitor** sul telefono. In **Impostazioni**, inserisci la password Wi-Fi mostrata dalla console dell’ESP32 e autorizza la connessione a **E46-Monitor**. [Guida ADB](https://developer.android.com/tools/adb)
+Apri **E46 Monitor**, inserisci in **Impostazioni** la password Wi-Fi mostrata sulla console dell’ESP32 e autorizza **E46-Monitor**. [Avvio del monitor Wi-Fi](GUIDA_UTENTE.md#dashboard-wi-fi-e-viaggi-sulla-scheda)
+
+1. Da **Stato**, premi **Avvia** con l’interfaccia pronta e verifica l’arrivo dei dati in **Live**. Disconnetti e ricollega il telefono con l’ESP32 acceso e controlla che il grafico riprenda senza ripetere i campioni.
+2. Torna in **Stato** e premi **Stop**. In **Viaggi**, usa **Sincronizza** e controlla che il viaggio compaia nell’archivio.
+3. Disconnetti il telefono e apri il viaggio. Prova a esportarlo in CSV e HTML. Ruota il telefono mentre è aperta la scelta del file e verifica che l’esportazione si completi.
+4. Da **Diagnostica**, apri un log e verifica la condivisione del file `.log`.
