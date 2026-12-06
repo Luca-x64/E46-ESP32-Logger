@@ -29,6 +29,7 @@
           <button id="restart" disabled>Riavvia monitor</button>
         </div>
       </div>
+      <p id="oled-bench" class="message" hidden>Firmware di test OLED · cambio schermata ogni 4 secondi</p>
       <p id="command-state" class="message" role="status" hidden></p>
       <div class="instruments" id="instruments"></div>
       <section class="card thermal" aria-labelledby="thermal-title">
@@ -44,6 +45,20 @@
       <details class="card details">
         <summary>Diagnostica del collegamento</summary>
         <dl id="diagnostics"></dl>
+        <div class="buttons downloads"><button id="oled-test" hidden disabled>Accendi tutti i pixel</button></div>
+      </details>
+      <details class="card details" id="firmware" hidden>
+        <summary>Aggiorna firmware</summary>
+        <form id="ota-form" class="ota-form" autocomplete="off">
+          <label for="ota-image">File firmware.bin</label>
+          <input id="ota-image" type="file" accept=".bin,application/octet-stream" required>
+          <label for="ota-key">Chiave OTA</label>
+          <input id="ota-key" type="password" minlength="32" maxlength="32" spellcheck="false" required>
+          <p id="ota-ready"></p>
+          <button id="ota-submit" type="submit" disabled>Carica e riavvia</button>
+          <progress id="ota-progress" aria-label="Invio del firmware" max="100" hidden></progress>
+          <p id="ota-message" class="message" role="status" hidden></p>
+        </form>
       </details>
     </section>
     <section id="trips" aria-labelledby="trips-title" hidden>

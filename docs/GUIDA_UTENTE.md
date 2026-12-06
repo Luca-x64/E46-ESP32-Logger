@@ -73,11 +73,15 @@ Le sezioni `pages` definiscono ordine, titolo, layout `rows` o `grid` e campi. I
 
 Con il monitor, un OLED configurato mostra **Attesa dati ECU** all’avvio e **Dati scaduti** quando perde le letture. Il pulsante o `n` seguito da Invio avanzano di una pagina. Senza pulsante, il monitor può ruotare con dati freschi usando `oled.rotate_ms`. Il digit mostra la stima `1–5` o `-`.
 
+Se l’OLED resta spento, apri **Live → Diagnostica del collegamento** e leggi **OLED SSD1309**. La voce mostra i GPIO usati, l’eventuale indirizzo rilevato e distingue la mancata risposta I²C da un errore durante l’invio. **Comandi accettati** indica che il controller ha confermato i comandi sul bus. Premi **Accendi tutti i pixel** per provare il pannello per 1,5 secondi, indipendentemente dal contenuto della memoria video.
+
 ### Provare l’OLED con dati simulati
 
 Alimenta l’ESP32 dal PC tramite il bridge USB-UART, con il pannello collegato. Carica `esp32s3-oled-demo`. Le pagine cambiano ogni 4 secondi, il pulsante anticipa il cambio e il digit segue la marcia simulata.
 
 Alla console a 115200 baud, `OLED_READY` indica che il display risponde, `OLED_UNAVAILABLE` segnala un mancato riscontro e `DISPLAY_DEMO navigation=button` conferma la pressione. Per vedere tutte le cifre, abilita il digit nel JSON e carica `esp32s3-digit-demo`.
+
+Per provare l’OLED via OTA, compila il target separato `esp32s3-ms42-wifi-oled-test`. Il suo `firmware.bin` è nella cartella di build di quel target. Il test mostra tutti i pixel, righe e scacchiera, alternandoli ogni 4 secondi. Il profilo di test mantiene la dashboard e l’OTA, così puoi ricaricare il `firmware.bin` del monitor dalla stessa GUI.
 
 ## Monitor e registrazione PC
 
@@ -105,6 +109,15 @@ Con `esp32s3-ms42-wifi`, leggi la password di **E46-Monitor** dalla console al b
 **Stop** chiude il viaggio dopo l’eventuale transazione in corso, **Avvia** riprende la lettura. **Riprova collegamento** recupera il trasporto. **Riavvia monitor** riavvia la scheda. La registrazione sulla scheda prosegue quando il telefono si scollega. [Conservazione e recupero dei viaggi](ARCHITETTURA.md#api-e-registrazione-wi-fi)
 
 Per provare il browser sul PC, esegui `& $py scripts/ms42_wifi_preview.py` e apri `http://127.0.0.1:8765`. L’anteprima riproduce una cattura locale.
+
+### Aggiornare il firmware via Wi-Fi (OTA)
+
+1. Carica via **USB** la prima build `esp32s3-ms42-wifi` che include l’OTA. Apri la console a **115200 baud** e conserva la chiave mostrata sulla riga `MS42_OTA key=…`. La chiave OTA è separata dalla password di **E46-Monitor** e resta salvata sulla scheda.
+2. Per ogni aggiornamento successivo, compila `esp32s3-ms42-wifi`. Su Windows, con i percorsi della sezione [Compilazione e upload](#compilazione-e-upload-windows), esegui `& $py -m platformio run -e esp32s3-ms42-wifi` e prendi `.pio-windows/build/esp32s3-ms42-wifi/firmware.bin`.
+3. A vettura ferma, con alimentazione stabile, collegati a **E46-Monitor** e apri `http://192.168.4.1`. Premi **Stop** se l’acquisizione è in corso e attendi la fine del salvataggio.
+4. In fondo a **Live**, apri **Aggiorna firmware**, scegli `firmware.bin`, inserisci la chiave OTA e premi **Carica e riavvia**. Dopo il riavvio, ricollegati a **E46-Monitor** e ricarica la pagina.
+
+Il trasferimento scrive nella partizione applicativa inattiva. Se si interrompe prima della verifica, la scheda continua ad avviarsi con la versione precedente. Al primo avvio, il firmware conferma la nuova versione dopo che si sono avviati Wi-Fi e server della dashboard. Se il ripristino automatico fallisce, usa la porta **UART**. [OTA Espressif](https://docs.espressif.com/projects/esp-idf/en/v4.4.8/esp32s3/api-reference/system/ota.html)
 
 ## App Android E46 Monitor
 

@@ -8,6 +8,7 @@ class Ms42Oled final : public DisplayUi::Renderer {
     const bool simulated_;
     bool seenData_ = false;
     bool busReady_ = false;
+    uint8_t wireError_ = 0;
 
     bool send(uint8_t address, uint8_t control, const uint8_t* data, std::size_t size) {
         if (!busReady_) {
@@ -20,10 +21,30 @@ class Ms42Oled final : public DisplayUi::Renderer {
             Wire.write(control);
             Wire.write(data, size);
         }
-        return Wire.endTransmission() == 0;
+        wireError_ = Wire.endTransmission();
+        return wireError_ == 0;
     }
 public:
     explicit Ms42Oled(bool simulated = false) : simulated_(simulated) {}
+
+    const char* status() const {
+        switch (panel_.state()) {
+        case Ssd1309::State::NoResponse: return busReady_ ? "no_response" : "bus_init_failed";
+        case Ssd1309::State::Initializing: return "initializing";
+        case Ssd1309::State::TransferFailed: return "transfer_failed";
+        case Ssd1309::State::Ready: return "ready";
+        case Ssd1309::State::Testing: return "testing";
+        default: return "probing";
+        }
+    }
+
+    uint8_t address() const { return panel_.address(); }
+    uint8_t wireError() const { return wireError_; }
+
+    void startTest(uint32_t now) {
+        panel_.startTest(now,
+            [this](auto addr, auto control, auto data, auto size) { return send(addr, control, data, size); });
+    }
 
     void present(const DisplayUi::PageView& view) override {
         seenData_ |= view.fresh;

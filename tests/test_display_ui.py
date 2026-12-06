@@ -160,6 +160,18 @@ class DisplayTests(unittest.TestCase):
         config['gear_digit']['segments']['e'] = 46
         with self.assertRaises(ValueError): validate(config)
 
+    def test_gpio3_oled_clock_is_allowed_and_exclusive(self):
+        config = self.wired_config()
+        config['oled']['scl'] = 3
+        self.assertIn('oledScl=3, oledSda=6', generate_header(validate(config)))
+        conflict = copy.deepcopy(config)
+        conflict['gear_digit']['segments']['e'] = 3
+        with self.assertRaisesRegex(ValueError, 'already assigned'):
+            validate(conflict)
+        config['oled'].update(scl=5, sda=3)
+        with self.assertRaisesRegex(ValueError, r'oled\.sda'):
+            validate(config)
+
     def test_generated_profile_is_current(self):
         self.assertEqual((ROOT / 'include/display_config_generated.h').read_text(), generate_header(load_config()))
 

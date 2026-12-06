@@ -40,7 +40,7 @@ Il seguente cablaggio è il riferimento storico della demo del 13 novembre. Veri
 | Punto decimale | 5 | Scollegato |
 | Pulsante | Due contatti separati | GPIO4 e GND |
 
-Vista frontale, con cifra diritta e punto in basso a destra, fila superiore `10 9 8 7 6` e inferiore `1 2 3 4 5`. GPIO3 è accettato soltanto come eccezione storica per il segmento `e`, dopo riscontro di `STRAP_JTAG_SEL=0` sulla scheda usata. GPIO46 è escluso. Per un cablaggio nuovo usa pin ordinari disponibili. [Datasheet 5161BS](https://www.ledtoplite.com/uploadfile/2014/0808/20140808114932726.pdf) · [Prova delle cifre](evidenze/5161bs-demo-2026-11-13.json)
+Vista frontale, con cifra diritta e punto in basso a destra, fila superiore `10 9 8 7 6` e inferiore `1 2 3 4 5`. Con `STRAP_JTAG_SEL=0`, verificato sulla scheda usata, GPIO3 è ammesso per SCL dell’OLED oppure per il segmento `e` del cablaggio storico. Il validatore impedisce di assegnarlo a entrambi. GPIO46 è escluso. [Datasheet 5161BS](https://www.ledtoplite.com/uploadfile/2014/0808/20140808114932726.pdf) · [Prova delle cifre](evidenze/5161bs-demo-2026-11-13.json)
 
 ## Ruote e rapporti della vettura
 

@@ -113,7 +113,8 @@ bool validateConfig(){
   if(cfg::button>=0)pins[count++]={cfg::button,false};
 #if CAR_ENABLE_USB_MS42
   if(DisplayConfig::oledEnabled){
-    pins[count++]={DisplayConfig::oledScl,true};
+    // GPIO3 is available for this board's SCL with STRAP_JTAG_SEL=0.
+    pins[count++]={DisplayConfig::oledScl,true,DisplayConfig::oledScl==3};
     pins[count++]={DisplayConfig::oledSda,true};
   }
   if(DisplayConfig::digitEnabled)for(unsigned i=0;i<7;++i){
@@ -176,7 +177,13 @@ void loop(){
 #if CAR_ENABLE_USB_MS42
   Ms42App::poll(dataStore);
   now=millis();
-  if constexpr(DisplayConfig::oledEnabled) oled.poll(now);
+  if constexpr(DisplayConfig::oledEnabled) {
+    oled.poll(now);
+#ifdef CAR_ENABLE_MS42_WIFI
+    if (Ms42Wifi::takeOledTestRequest()) oled.startTest(now);
+    Ms42Wifi::updateOled(oled.status(),oled.address(),oled.wireError());
+#endif
+  }
 #endif
   if(cfg::enableK)diagnostic.tick(now);
   if(canRunning){

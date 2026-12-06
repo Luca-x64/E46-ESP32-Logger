@@ -198,11 +198,28 @@ function dashboard() {
     mount_pending: "Archivio in preparazione", previous_trip_closing: "Chiusura del viaggio precedente in corso",
     recorder_unavailable: "Registratore non disponibile"
   };
+  const oledLabels = {disabled: "Disabilitato", probing: "Ricerca indirizzo I²C",
+    no_response: "Nessuna risposta I²C", bus_init_failed: "Avvio del bus I²C fallito",
+    initializing: "Inizializzazione", transfer_failed: "Errore durante l’invio all’OLED",
+    ready: "Comandi accettati", testing: "Test pixel in corso"};
   const number = new Intl.NumberFormat("it-IT");
   const decimals = new Map();
   let config, series = [], response, receivedAt = 0, connected = false, inCommand = false;
   let listBusy = false, reloadList = false, detailVersion = 0, selected = null, before = "", visible = "live";
   let displayed = null;
+  let sendingFirmware = false, firmwareBoot = "", firmwareDeadline = 0;
+  const otaErrors = {
+    invalid_ota_key: "Chiave OTA errata.",
+    invalid_session: "La sessione è cambiata. Riprova dopo la riconnessione.",
+    monitor_busy: "Premi Stop e attendi la fine del salvataggio prima di riprovare.",
+    invalid_image: "File firmware non valido o incompleto.",
+    invalid_image_size: "Dimensione del file incompatibile con la partizione OTA.",
+    wrong_firmware: "Scegli una build esp32s3-ms42-wifi che includa l’OTA.",
+    upload_interrupted: "Trasferimento interrotto. Controlla la connessione e riprova.",
+    ota_write_failed: "Scrittura sulla scheda fallita.",
+    ota_activation_failed: "Selezione del nuovo firmware fallita.",
+    ota_unavailable: "Aggiornamento OTA non disponibile."
+  };
 
   async function api(path, options = {}) {
     const controller = new AbortController();
@@ -237,6 +254,8 @@ function dashboard() {
 
   function setup(data) {
     config = data;
+    $("firmware").hidden = !data.otaMaxBytes;
+    $("oled-bench").hidden = !data.oledBench;
     refs.length = 0;
     for (const id of ["instruments", "temperatures", "pages", "diagnostics"]) $(id).replaceChildren();
     const index = key => data.fields.findIndex(field => field.key === key);
@@ -264,6 +283,9 @@ function dashboard() {
       value.id = "diag-" + key;
       $("diagnostics").append(make("dt", "", title), value);
     }
+    const oled = make("dd", "", "—");
+    oled.id = "diag-oled";
+    $("diagnostics").append(make("dt", "", "OLED SSD1309"), oled);
     legend("live-legend");
     legend("trip-legend");
     $("retention").textContent = "Vengono rimossi prima i viaggi conclusi più vecchi, poi quelli interrotti. I viaggi oltre " +
@@ -304,16 +326,28 @@ function dashboard() {
       response.recoveryWaitMs ? Math.ceil(response.recoveryWaitMs / 1000) + " s" : "",
       response.restartWaitMs ? "Riavvio automatico tra " + Math.ceil(response.restartWaitMs / 1000) + " s" : ""
     ].filter(Boolean).join(" · ") : "";
-    for (const action of ["retry", "restart"]) $(action).disabled = !connected || inCommand;
+    refreshFirmware();
+    const controlsBusy = inCommand || sendingFirmware || Boolean(firmwareBoot) || Boolean(config.oledBench);
+    for (const action of ["retry", "restart"]) $(action).disabled = !connected || controlsBusy;
     const error = response.storageError;
     $("recording-state").textContent = error ? "Salvataggio fermo · " + (storageIssues[error] || error)
       : ({pending: "Registrazione in attesa del primo campione", recording: "Viaggio in registrazione",
           closing: "Chiusura del viaggio…", initializing: "Archivio in preparazione"})[response.recording] || "";
-    $("start").disabled = !connected || inCommand || !response.ready || response.running || response.waiting ||
+    $("start").disabled = !connected || controlsBusy || !response.ready || response.running || response.waiting ||
       response.locked || response.recording === "initializing";
-    $("stop").disabled = !connected || inCommand || response.state === "stopping" ||
+    $("stop").disabled = !connected || controlsBusy || response.state === "stopping" ||
       !(response.running || response.waiting);
     for (const [key] of diagnostics) $("diag-" + key).textContent = number.format(response[key]);
+    const oled = connected ? response.oled : null;
+    $("oled-test").hidden = !oled || oled.state === "disabled" || Boolean(config.oledBench);
+    $("oled-test").disabled = controlsBusy || oled?.state !== "ready";
+    $("diag-oled").textContent = oled ? [
+      oledLabels[oled.state] || oled.state,
+      oled.scl !== null ? "SCL " + oled.scl + " / SDA " + oled.sda : "",
+      oled.address ? "0x" + oled.address.toString(16).toUpperCase() : "",
+      oled.wireError ? "Errore Wire " + oled.wireError : "",
+      ({all_pixels: "Tutti i pixel", stripes: "Righe verticali", checkerboard: "Scacchiera"})[oled.pattern] || ""
+    ].filter(Boolean).join(" · ") : "—";
     showStorage(response.used);
     prune(ring, clock, config.historyMs);
     if (visible === "live") {
@@ -377,6 +411,84 @@ function dashboard() {
     } finally {
       await poll();
       inCommand = false;
+      refresh();
+    }
+  }
+
+  function firmwareMessage(text) {
+    $("ota-message").textContent = text;
+    $("ota-message").hidden = !text;
+  }
+
+  function refreshFirmware() {
+    if (firmwareBoot && connected && response.boot !== firmwareBoot) {
+      firmwareBoot = "";
+      firmwareMessage("Monitor riavviato. Ricarica la pagina per usare il nuovo firmware.");
+    } else if (firmwareBoot && performance.now() >= firmwareDeadline) {
+      firmwareBoot = "";
+      firmwareMessage("Monitor in attesa. Ricollegati a E46-Monitor e ricarica la pagina.");
+    }
+    const recording = ["initializing", "pending", "recording", "closing"].includes(response.recording);
+    const canUpload = connected && !response.running && !response.waiting &&
+      !recording && response.recovery !== "restarting";
+    const busy = sendingFirmware || Boolean(firmwareBoot);
+    $("ota-submit").disabled = !canUpload || busy || inCommand;
+    $("ota-image").disabled = busy;
+    $("ota-key").disabled = busy;
+    $("ota-ready").textContent = connected && !canUpload && !busy
+      ? "Premi Stop e attendi la fine del salvataggio." : "";
+  }
+
+  function sendFirmware(file, key) {
+    return new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("POST", "/api/firmware");
+      request.responseType = "json";
+      request.timeout = 100000;
+      request.setRequestHeader("Content-Type", "application/octet-stream");
+      request.setRequestHeader("X-E46-Token", config.token);
+      request.setRequestHeader("X-E46-OTA-Key", key);
+      request.upload.onprogress = event => {
+        if (event.lengthComputable) $("ota-progress").value = 100 * event.loaded / event.total;
+      };
+      request.onload = () => {
+        if (request.status === 200 && request.response?.accepted === true) resolve();
+        else reject(new Error(otaErrors[request.response?.error] || "Aggiornamento rifiutato dalla scheda."));
+      };
+      request.onerror = request.ontimeout = () => reject(new Error(
+        "Conferma non ricevuta. Ricollegati a E46-Monitor e verifica se il monitor si è riavviato."));
+      request.send(file);
+    });
+  }
+
+  async function uploadFirmware(event) {
+    event.preventDefault();
+    if ($("ota-submit").disabled) return;
+    const file = $("ota-image").files[0];
+    const key = $("ota-key").value.trim();
+    if (!file || !file.name.toLowerCase().endsWith(".bin") || !file.size || file.size > config.otaMaxBytes) {
+      firmwareMessage("Seleziona un file firmware.bin compatibile.");
+      return;
+    }
+    if (!window.confirm("Installare il firmware e riavviare il monitor?")) return;
+    const previousBoot = ring.boot;
+    sendingFirmware = true;
+    $("ota-progress").value = 0;
+    $("ota-progress").hidden = false;
+    firmwareMessage("Invio e verifica del firmware in corso…");
+    refresh();
+    try {
+      await sendFirmware(file, key);
+      firmwareBoot = previousBoot;
+      firmwareDeadline = performance.now() + 60000;
+      $("ota-form").reset();
+      firmwareMessage("Firmware verificato. Riavvio in corso…");
+    } catch (error) {
+      firmwareMessage(error.message);
+    } finally {
+      $("ota-key").value = "";
+      $("ota-progress").hidden = true;
+      sendingFirmware = false;
       refresh();
     }
   }
@@ -497,6 +609,8 @@ function dashboard() {
   $("restart").onclick = () => {
     if (window.confirm("Riavviare il monitor? Il viaggio in corso verrà chiuso.")) command("restart");
   };
+  $("oled-test").onclick = () => command("oled-test");
+  $("ota-form").onsubmit = uploadFirmware;
   $("more-trips").onclick = () => loadTrips(!before);
   $("csv").onclick = () => { if (selected) save("csv", csv(selected.trip, config.fields, selected.samples)); };
   $("report").onclick = () => {
@@ -504,8 +618,9 @@ function dashboard() {
   };
   new ResizeObserver(tripChart).observe($("trip-chart"));
   async function cycle() {
-    await poll();
-    if (visible === "trips" && config && !$("trip-list").children.length && !$("archive-state").textContent)
+    if (!sendingFirmware) await poll();
+    if (!sendingFirmware && !firmwareBoot && visible === "trips" && config &&
+        !$("trip-list").children.length && !$("archive-state").textContent)
       loadTrips(true);
     setTimeout(cycle, 1000);
   }

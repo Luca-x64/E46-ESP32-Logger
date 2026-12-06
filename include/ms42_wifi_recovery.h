@@ -70,6 +70,7 @@ public:
 
     bool command(Ms42::Monitor& monitor, Ms42::Command request, uint32_t now) {
         using Ms42::Command;
+        if (Ms42Wifi::updating()) return false;
         if (request == Command::RetryLink) {
             enabled = true;
             retryRequested = true;
@@ -95,6 +96,8 @@ public:
 
     // Called before Monitor::poll so an unhealthy transport cannot schedule another request.
     void pollUsb(Ms42::Monitor& monitor) {
+        Ms42Wifi::processUpdate(monitor, restartRequested);
+        if (Ms42Wifi::updating()) return;
         using namespace UsbHostRuntime;
         const uint32_t now = millis();
         if (restartRequested) {
@@ -176,6 +179,7 @@ public:
     }
 
     void acquire(Ms42::Monitor& monitor, uint32_t now) {
+        if (Ms42Wifi::updating()) return;
         if (!transportReady()) {
             trackingStable = false;
             phase = restartRequested ? "restarting" : stage == UsbStage::Ftdi ? "ftdi" :

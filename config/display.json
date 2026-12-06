@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "button": {"gpio": -1, "active_low": true, "debounce_ms": 35},
-  "oled": {"enabled": false, "scl": -1, "sda": -1, "address": 0, "rotate_ms": 8000},
+  "button": {"gpio": 4, "active_low": true, "debounce_ms": 35},
+  "oled": {"enabled": true, "scl": 3, "sda": 8, "address": 0, "rotate_ms": 4000},
   "gear_digit": {
-    "enabled": false,
+    "enabled": true,
     "common": "anode",
-    "segments": {"a": -1, "b": -1, "c": -1, "d": -1, "e": -1, "f": -1, "g": -1}
+    "segments": {"a": 18, "b": 17, "c": 16, "d": 7, "e": 5, "f": 15, "g": 6}
   },
   "pages": [
     {"id": "temperature", "title": "Temperature", "layout": "rows", "fields": ["oil_candidate_c", "coolant_c", "radiator_candidate_c", "intake_c"]},

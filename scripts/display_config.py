@@ -90,7 +90,9 @@ def validate(config):
                 'oled.rotate_ms: use 0 or 1000..600000')
         for signal in ('scl', 'sda'):
             pin = oled[signal]
-            require(valid_pin(pin) or (not oled['enabled'] and type(pin) is int and pin == -1),
+            # The verified N16R8 board has STRAP_JTAG_SEL=0. Allow GPIO3 for the wired SCL only.
+            scl_jtag_pin = signal == 'scl' and type(pin) is int and pin == 3
+            require(valid_pin(pin) or scl_jtag_pin or (not oled['enabled'] and type(pin) is int and pin == -1),
                     f'oled.{signal}: assign an available GPIO before enabling the OLED')
             if oled['enabled']:
                 reserve(f'oled.{signal}', pin)

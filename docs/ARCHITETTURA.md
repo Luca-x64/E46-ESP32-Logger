@@ -36,11 +36,14 @@ Il daemon USB gestisce gli eventi della libreria. Il loop Arduino possiede stato
 
 | Richiesta | Contratto |
 |---|---|
-| `GET /api/config` | Catalogo e ordine dei campi, pagine, soglie e token del boot |
+| `GET /api/config` | Catalogo e ordine dei campi, pagine, soglie, token del boot e capienza OTA |
 | `GET /api/live?boot=…&after=…` | Stato, ultimo campione fresco e storico di 10 min. Il cursore segue la sequenza del boot |
 | `GET /api/trips?before=…` | Elenco paginato dei viaggi archiviati, con ID in stringa decimale |
 | `GET /api/trip?id=…&offset=…` | Fino a 32 campioni paginati, con frame grezzo e valori nell’ordine dichiarato da `/api/config` |
 | `POST /api/start`, `/api/stop`, `/api/retry`, `/api/restart` | Operazioni via `X-E46-Token`. Il token cambia al riavvio. I client aggiornano il proprio cursore/configurazione al cambio boot |
+| `POST /api/firmware` | Corpo binario con `X-E46-Token` e `X-E46-OTA-Key`. `otaMaxBytes` in `/api/config` indica la capienza disponibile e vale zero se l’OTA è disabilitato. |
+
+Il task del monitor riserva l’OTA a letture ferme e archivio inattivo. Durante la scrittura sospende l’avvio di letture e i riavvii automatici. Il server valida l’immagine di `esp32s3-ms42-wifi` prima di selezionare la partizione per il prossimo avvio. Chiave OTA e password Wi-Fi sono salvate in NVS. [Procedura OTA](GUIDA_UTENTE.md#aggiornare-il-firmware-via-wi-fi-ota)
 
 L’archivio usa LittleFS in `/e46flash/trips`, con budget di 2,75 MiB. Una parte contiene un header `E46T` v1 da 24 byte e record da 52 byte con CRC, tempo relativo, marcia e frame. La rotazione apre una nuova parte ogni 4 ore. Le scritture vengono sincronizzate ogni 5 secondi e a chiusura. Al riavvio si recupera il prefisso integro. A spazio esaurito si liberano prima i viaggi conclusi più vecchi, poi gli interrotti, preservando il viaggio attivo. Un errore di scrittura viene esposto all’API mentre la vista Live può continuare.
 

@@ -75,12 +75,17 @@ int main() {
     auto frame = OledLayout::rasterize(waiting);
     const auto tick = [&](uint32_t time) { return panel.poll(time, frame, std::ref(bus)); };
     using Event = Ssd1309::Event;
+    using State = Ssd1309::State;
+    CHECK(panel.state() == State::Probing);
     CHECK(tick(99) == Event::None && bus.writes.empty());
     CHECK(tick(100) == Event::Unavailable && bus.writes.size() == 2);
+    CHECK(panel.state() == State::NoResponse);
     CHECK(tick(3099) == Event::None && bus.writes.size() == 2);
     bus.connected = true;
     CHECK(tick(3100) == Event::None && panel.address() == 0x3d);
-    CHECK(bus.writes.back().data.front() == 0xae);
+    CHECK(panel.state() == State::Initializing);
+    const auto& setup = bus.writes.back().data;
+    CHECK(setup.size() >= 3 && setup[0] == 0xfd && setup[1] == 0x12 && setup[2] == 0xae);
     bus.writes.clear();
     for (unsigned i = 0; i < 32; ++i) {
         CHECK(tick(3101 + i) == Event::None);
@@ -92,6 +97,7 @@ int main() {
             frame.begin() + i * 32, frame.begin() + (i + 1) * 32));
     }
     CHECK(tick(3133) == Event::Ready && bus.writes.back().data == std::vector<uint8_t>({0xaf}));
+    CHECK(panel.state() == State::Ready);
     const auto writes = bus.writes.size();
     CHECK(tick(3134) == Event::None && bus.writes.size() == writes);
     frame[300] ^= 1;
@@ -99,13 +105,21 @@ int main() {
     bus.connected = false;
     frame[301] ^= 1;
     CHECK(tick(3136) == Event::Unavailable && !panel.address());
+    CHECK(panel.state() == State::TransferFailed);
     bus.connected = true;
     CHECK(tick(6136) == Event::None && panel.address() == 0x3d);
     for (unsigned i = 0; i < 32; ++i) CHECK(tick(6137 + i) == Event::None);
     CHECK(tick(6169) == Event::Ready);
+    CHECK(panel.startTest(6170, std::ref(bus)));
+    CHECK(panel.state() == State::Testing && bus.writes.back().data == std::vector<uint8_t>({0xa5, 0xaf}));
+    CHECK(!panel.startTest(6171, std::ref(bus)));
+    const auto writesDuringTest = bus.writes.size();
+    CHECK(tick(7669) == Event::None && bus.writes.size() == writesDuringTest);
+    CHECK(tick(7670) == Event::None && panel.state() == State::Ready);
+    CHECK(bus.writes.back().data == std::vector<uint8_t>({0xa4}));
     bus.connected = false;
-    CHECK(tick(9168) == Event::None);
-    CHECK(tick(9169) == Event::Unavailable && !panel.address());
+    CHECK(tick(10669) == Event::None);
+    CHECK(tick(10670) == Event::Unavailable && !panel.address());
 
     Ssd1309::Panel fixed(0x3d);
     bus.writes.clear();

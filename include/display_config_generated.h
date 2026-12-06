@@ -2,15 +2,15 @@
 #pragma once
 #include <cstddef>
 namespace DisplayConfig {
-inline constexpr const char* id="7d383cebf631", *pagesId="8a626a740b2b";
-inline constexpr int buttonPin=-1;
+inline constexpr const char* id="96437502be92", *pagesId="8a626a740b2b";
+inline constexpr int buttonPin=4;
 inline constexpr unsigned debounceMs=35;
 inline constexpr bool buttonActiveLow=true;
-inline constexpr bool digitEnabled=false, commonAnode=true;
-inline constexpr int segmentPins[]={-1,-1,-1,-1,-1,-1,-1};
-inline constexpr bool oledEnabled=false;
-inline constexpr int oledScl=-1, oledSda=-1;
-inline constexpr unsigned oledAddress=0, oledRotateMs=8000;
+inline constexpr bool digitEnabled=true, commonAnode=true;
+inline constexpr int segmentPins[]={18,17,16,7,5,15,6};
+inline constexpr bool oledEnabled=true;
+inline constexpr int oledScl=3, oledSda=8;
+inline constexpr unsigned oledAddress=0, oledRotateMs=4000;
 struct Field {const char *key,*label,*unit; unsigned decimals; const char* note;};
 enum class FieldId {rpm,speed_kph,gear,oil_candidate_c,coolant_c,intake_c,battery_v,maf_g_s,stft_b1_pct,ltft_b1_pct,stft_b2_pct,ltft_b2_pct,radiator_candidate_c,pedal_pct,throttle_pct,ignition_deg,injection_ms,load_mg_stroke,idle_actuator_pct,idle_duty_pct,heater_pre_b1_pct,heater_pre_b2_pct,heater_post_b1_pct,heater_post_b2_pct,fan_raw};
 inline constexpr Field fields[]={{"rpm","Giri motore","rpm",0,""},
