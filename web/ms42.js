@@ -120,7 +120,7 @@ function report(trip, fields, samples, series, staleMs) {
   const title = "Viaggio " + trip.id;
   const summary = duration(trip.duration) + " · " + samples.length + " campioni · " +
     (trip.complete ? "Concluso" : "Interrotto") + " · " + trip.parts + (trip.parts === 1 ? " parte" : " parti");
-  const payload = JSON.stringify({trip, fields, samples, series, staleMs}).replace(/</g, "\\u003c");
+  const payload = JSON.stringify({trip, samples, series, staleMs}).replace(/</g, "\\u003c");
   const legend = series.map(item => escapeHtml(item.label)).join(" · ");
   const columns = fields.map(field => escapeHtml(field.label + (field.unit ? " (" + field.unit + ")" : "") +
     (field.note ? " · " + field.note : "")));
@@ -201,7 +201,7 @@ function dashboard() {
   const oledLabels = {disabled: "Disabilitato", probing: "Ricerca indirizzo I²C",
     no_response: "Nessuna risposta I²C", bus_init_failed: "Avvio del bus I²C fallito",
     initializing: "Inizializzazione", transfer_failed: "Errore durante l’invio all’OLED",
-    ready: "Comandi accettati", testing: "Test pixel in corso"};
+    ready: "Comandi accettati"};
   const number = new Intl.NumberFormat("it-IT");
   const decimals = new Map();
   let config, series = [], response, receivedAt = 0, connected = false, inCommand = false;
@@ -255,7 +255,6 @@ function dashboard() {
   function setup(data) {
     config = data;
     $("firmware").hidden = !data.otaMaxBytes;
-    $("oled-bench").hidden = !data.oledBench;
     refs.length = 0;
     for (const id of ["instruments", "temperatures", "pages", "diagnostics"]) $(id).replaceChildren();
     const index = key => data.fields.findIndex(field => field.key === key);
@@ -327,7 +326,7 @@ function dashboard() {
       response.restartWaitMs ? "Riavvio automatico tra " + Math.ceil(response.restartWaitMs / 1000) + " s" : ""
     ].filter(Boolean).join(" · ") : "";
     refreshFirmware();
-    const controlsBusy = inCommand || sendingFirmware || Boolean(firmwareBoot) || Boolean(config.oledBench);
+    const controlsBusy = inCommand || sendingFirmware || Boolean(firmwareBoot);
     for (const action of ["retry", "restart"]) $(action).disabled = !connected || controlsBusy;
     const error = response.storageError;
     $("recording-state").textContent = error ? "Salvataggio fermo · " + (storageIssues[error] || error)
@@ -339,14 +338,11 @@ function dashboard() {
       !(response.running || response.waiting);
     for (const [key] of diagnostics) $("diag-" + key).textContent = number.format(response[key]);
     const oled = connected ? response.oled : null;
-    $("oled-test").hidden = !oled || oled.state === "disabled" || Boolean(config.oledBench);
-    $("oled-test").disabled = controlsBusy || oled?.state !== "ready";
     $("diag-oled").textContent = oled ? [
       oledLabels[oled.state] || oled.state,
       oled.scl !== null ? "SCL " + oled.scl + " / SDA " + oled.sda : "",
       oled.address ? "0x" + oled.address.toString(16).toUpperCase() : "",
-      oled.wireError ? "Errore Wire " + oled.wireError : "",
-      ({all_pixels: "Tutti i pixel", stripes: "Righe verticali", checkerboard: "Scacchiera"})[oled.pattern] || ""
+      oled.wireError ? "Errore Wire " + oled.wireError : ""
     ].filter(Boolean).join(" · ") : "—";
     showStorage(response.used);
     prune(ring, clock, config.historyMs);
@@ -609,7 +605,6 @@ function dashboard() {
   $("restart").onclick = () => {
     if (window.confirm("Riavviare il monitor? Il viaggio in corso verrà chiuso.")) command("restart");
   };
-  $("oled-test").onclick = () => command("oled-test");
   $("ota-form").onsubmit = uploadFirmware;
   $("more-trips").onclick = () => loadTrips(!before);
   $("csv").onclick = () => { if (selected) save("csv", csv(selected.trip, config.fields, selected.samples)); };
@@ -628,5 +623,4 @@ function dashboard() {
   cycle();
 }
 
-if (typeof module !== "undefined") module.exports = {ingest, prune, currentSample, duration, csv, report, drawChart};
-else dashboard();
+dashboard();

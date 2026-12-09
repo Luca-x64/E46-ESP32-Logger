@@ -8,8 +8,7 @@ import java.util.Locale
 
 internal class DiagnosticLog(
     private val directory: File,
-    private val onFailure: (Exception) -> Unit = {},
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val onFailure: (Exception) -> Unit,
 ) {
     private val secret = Regex(
         """(?i)\b(password|passphrase|passwd|token|x-e46-token|authorization)\b["']?\s*[:=]\s*(?:bearer\s+)?(?:"[^"]*"|'[^']*'|[^\s,}]+)"""
@@ -71,20 +70,21 @@ internal class DiagnosticLog(
     private fun orderedFiles() = directory.listFiles { file -> file.isFile && file.extension == "log" }
         ?.sortedByDescending { it.name }.orEmpty()
 
-    private fun rotate() {
+    private fun rotate(): File {
         check(directory.isDirectory || directory.mkdirs()) { "Cartella diagnostica indisponibile" }
         val previous = orderedFiles().firstOrNull()?.nameWithoutExtension?.toLongOrNull() ?: 0L
-        val name = String.format(Locale.ROOT, "%019d.log", maxOf(clock(), previous + 1))
+        val name = String.format(Locale.ROOT, "%019d.log", maxOf(System.currentTimeMillis(), previous + 1))
         val next = File(directory, name)
         check(next.createNewFile()) { "Creazione del log fallita" }
         active = next
         orderedFiles().drop(10).forEach {
             check(it.delete() || !it.exists()) { "Eliminazione del log precedente fallita" }
         }
+        return next
     }
 
     private fun write(entry: Entry) {
-        val prefix = "${Instant.ofEpochMilli(clock())} ${entry.level} [${entry.component}] "
+        val prefix = "${Instant.now()} ${entry.level} [${entry.component}] "
         val full = "$prefix${entry.text}\n"
         var bytes = full.toByteArray(Charsets.UTF_8)
         if (bytes.size > limit) {
@@ -92,8 +92,8 @@ internal class DiagnosticLog(
             while ((bytes[end].toInt() and 0xc0) == 0x80) end--
             bytes = bytes.copyOf(end) + "\n[traccia troncata]\n".toByteArray()
         }
-        if (active == null || active!!.length() + bytes.size > limit) rotate()
-        active!!.appendBytes(bytes)
+        val file = active?.takeIf { it.length() + bytes.size <= limit } ?: rotate()
+        file.appendBytes(bytes)
     }
 
     private inline fun protect(block: () -> Unit) {

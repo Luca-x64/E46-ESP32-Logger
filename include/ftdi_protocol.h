@@ -3,11 +3,11 @@
 #include <cstdint>
 namespace Ftdi {
 struct Request { uint8_t request; uint16_t value; uint16_t index; };
-// FT232R single port, 9600 baud (3 MHz / 312.5), 8N1, no flow control.
+// FT232R single port, 9600 baud (3 MHz / 312.5), 8E1, no flow control.
 // Keep DTR/RTS deasserted, event/error character insertion disabled.
-constexpr Request setup[] = {{0,0,0},{4,8,0},{3,0x4138,0},{2,0,0},
+constexpr Request setup[] = {{0,0,0},{4,0x0208,0},{3,0x4138,0},{2,0,0},
  {1,0x0300,0},{6,0,0},{7,0,0},{9,16,0},{0,1,0},{0,2,0}};
-struct Stats { uint32_t packets=0, bytes=0, malformed=0, lineErrors=0; uint8_t modem=0,line=0; };
+struct Stats { uint32_t bytes=0, malformed=0, lineErrors=0; };
 // Each USB packet, including status-only packets, has its own two-byte prefix.
 // Caller supplies endpoint max packet size, not transfer-buffer size.
 template<class Sink> bool decode(const uint8_t* data, size_t length, size_t mps, Stats& s, Sink sink) {
@@ -15,8 +15,7 @@ template<class Sink> bool decode(const uint8_t* data, size_t length, size_t mps,
  for(size_t offset=0; offset<length;) {
   size_t n=length-offset; if(n>mps) n=mps;
   if(n<2) { ++s.malformed; return false; }
-  s.modem=data[offset]; s.line=data[offset+1]; ++s.packets;
-  if(s.line & 0x1e) ++s.lineErrors;
+  if(data[offset+1] & 0x1e) ++s.lineErrors;
   for(size_t i=2;i<n;++i) { sink(data[offset+i]); ++s.bytes; }
   offset+=n;
  }

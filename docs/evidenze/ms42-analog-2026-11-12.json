@@ -1,9 +1,0 @@
-{
-  "provenance": "COM5, first single DS2 read; ignition on reported by user; engine-off condition instructed, not independently measured",
-  "request": "12050B031F",
-  "echo": true,
-  "response": "1226A0000000000000005B5C545BB0000015C48FEDA078718000800000000000000008080036",
-  "rx_payload_bytes": 43,
-  "tx_payload_bytes": 5,
-  "note": "Raw capture only; signal layout not yet validated"
-}

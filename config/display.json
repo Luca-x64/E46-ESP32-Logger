@@ -8,9 +8,11 @@
     "segments": {"a": 18, "b": 17, "c": 16, "d": 7, "e": 5, "f": 15, "g": 6}
   },
   "pages": [
-    {"id": "temperature", "title": "Temperature", "layout": "rows", "fields": ["oil_candidate_c", "coolant_c", "radiator_candidate_c", "intake_c"]},
-    {"id": "olio_marcia", "title": "Olio e marcia", "layout": "rows", "fields": ["oil_candidate_c", "gear"]},
-    {"id": "carburazione", "title": "Correzioni carburazione", "layout": "grid", "fields": ["stft_b1_pct", "ltft_b1_pct", "stft_b2_pct", "ltft_b2_pct"]},
-    {"id": "alimentazione", "title": "Tensione e aspirazione", "layout": "rows", "fields": ["battery_v", "maf_g_s", "intake_c"]}
+    {"id": "olio_marcia", "title": "Guida", "layout": "rows", "fields": ["rpm", "speed_kph", "coolant_c", "oil_candidate_c"]},
+    {"id": "temperature", "title": "Raffreddamento", "layout": "rows", "fields": ["coolant_c", "radiator_candidate_c", "fan_raw"]},
+    {"id": "alimentazione", "title": "Aria e carico", "layout": "rows", "fields": ["pedal_pct", "throttle_pct", "intake_c", "maf_g_s", "load_mg_stroke", "idle_actuator_pct"]},
+    {"id": "scarico", "title": "Scarico", "layout": "rows", "fields": ["heater_pre_b1_pct", "heater_post_b1_pct", "heater_pre_b2_pct", "heater_post_b2_pct"]},
+    {"id": "carburazione", "title": "Combustione", "layout": "rows", "fields": ["stft_b1_pct", "stft_b2_pct", "injection_ms", "ignition_deg"]},
+    {"id": "minimo", "title": "Minimo e tensione", "layout": "rows", "fields": ["idle_actuator_pct", "idle_duty_pct", "battery_v"]}
   ]
 }

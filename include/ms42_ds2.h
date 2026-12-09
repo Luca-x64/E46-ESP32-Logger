@@ -8,7 +8,6 @@ constexpr uint32_t timeoutMs=2000, quietMs=100;
 constexpr uint32_t requestIntervalMs=1000, requestQuietMs=300;
 constexpr uint8_t maxBoundedReads=10;
 
-// The probe and monitor share timing, but retain their own acquisition policies.
 inline bool requestTimingReady(uint32_t now,uint32_t attempts,uint32_t lastAttempt,uint32_t lastRx) {
  return (!attempts || uint32_t(now-lastAttempt)>=requestIntervalMs) &&
         uint32_t(now-lastRx)>=requestQuietMs;

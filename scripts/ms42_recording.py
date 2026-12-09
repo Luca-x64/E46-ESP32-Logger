@@ -20,6 +20,15 @@ CSV_FIELDS = ('received_utc', 'elapsed_s', 'connection_epoch', 'device_at_ms',
               *VALUE_FIELDS, 'gear_estimated', 'gear_reason', 'raw_hex')
 
 
+def console_port(name, timeout):
+    import serial
+
+    port = serial.Serial(port=None, baudrate=115200, timeout=timeout, write_timeout=1)
+    port.dtr = port.rts = False
+    port.port = name
+    return port
+
+
 def decode_frame(raw):
     """Same ADX layout as include/ms42_analog.h; no I/O or ECU requests."""
     frame = bytes.fromhex(raw)
@@ -216,7 +225,6 @@ class RealtimeLog:
                 self.report_error = str(exc)
 
 
-
 def send_command(port, command, recorder=None):
     # Record intent before LIVE, but a disk error must never prevent STOP.
     if recorder:
@@ -230,3 +238,60 @@ def send_command(port, command, recorder=None):
         recorder.event('tx_complete', command=command, bytes_written=written)
     if written is not None and written != len(payload):
         raise OSError('Incomplete console command write')
+
+
+def _stop_and_confirm(port, dashboard, receive, recorder, timeout):
+    send_command(port, 'STOP_MS42', recorder)
+    # Do not accept a status left over from before STOP.
+    dashboard.status = {}
+    dashboard.last_command = {}
+    stopped = ('stopped', 'limit', 'fault', 'disconnected')
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        receive()
+        state = dashboard.last_command.get('state')
+        if dashboard.last_command.get('accepted') == 'yes' and (
+            state in stopped or (state == 'stopping' and dashboard.status.get('state') in stopped)
+        ):
+            return True
+    return False
+
+
+def close_console(port, dashboard, receive, recorder, *, stop_timeout, error):
+    """Close the port after an optional STOP. Pass None to close without sending it."""
+    confirmed = None
+    if port is None or not port.is_open:
+        return confirmed, error
+
+    try:
+        if stop_timeout is not None:
+            confirmed = _stop_and_confirm(port, dashboard, receive, recorder, stop_timeout)
+            if confirmed:
+                print('STOP confermato.')
+            else:
+                print('STOP inviato ma non confermato: verificare la scheda.')
+                error = error or 'STOP non confermato'
+    except (Exception, KeyboardInterrupt) as exc:
+        error = str(exc) or type(exc).__name__
+        print('Impossibile confermare STOP:', error)
+    finally:
+        try:
+            port.close()
+        except (Exception, KeyboardInterrupt) as exc:
+            error = str(exc) or type(exc).__name__
+            print('Errore chiusura seriale:', error)
+    return confirmed, error
+
+
+def save_session(recorder, *, stop_confirmed, error):
+    if recorder is None:
+        return True
+    recorder.close(stop_confirmed=stop_confirmed, error=error)
+    print('Sessione salvata in:', recorder.directory)
+    if recorder.report:
+        print('Report HTML salvato in:', recorder.report)
+    if recorder.report_error:
+        print('Errore report HTML:', recorder.report_error)
+    if recorder.error:
+        print('Errore registrazione:', recorder.error)
+    return not (recorder.report_error or recorder.error)

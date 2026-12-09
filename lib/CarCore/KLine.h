@@ -15,7 +15,8 @@ struct KWire {
 struct KSettings {
   uint32_t baud=10400,idleMs=3000,retryMs=10000,responseMs=400,interByteMs=5,gapMs=25,pollMs=150;
   uint8_t address=0x33,tester=0xF1,h1=0x48,h2=0x6B;
-  int source=-1;bool echo=true;
+  int source=-1; // -1 selects the first valid PID 00 response per session.
+  bool echo=true; // Transceiver RX observes our own TX.
 };
 class KLine {
 public:

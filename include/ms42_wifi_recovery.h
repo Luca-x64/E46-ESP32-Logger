@@ -1,6 +1,7 @@
 #pragma once
 #include <Preferences.h>
 #include <esp_system.h>
+#include "ms42_ota.h"
 #include "ms42_wifi.h"
 #include "ms42_wifi_recorder.h"
 
@@ -70,7 +71,7 @@ public:
 
     bool command(Ms42::Monitor& monitor, Ms42::Command request, uint32_t now) {
         using Ms42::Command;
-        if (Ms42Wifi::updating()) return false;
+        if (Ms42Wifi::Ota::updating()) return false;
         if (request == Command::RetryLink) {
             enabled = true;
             retryRequested = true;
@@ -96,8 +97,8 @@ public:
 
     // Called before Monitor::poll so an unhealthy transport cannot schedule another request.
     void pollUsb(Ms42::Monitor& monitor) {
-        Ms42Wifi::processUpdate(monitor, restartRequested);
-        if (Ms42Wifi::updating()) return;
+        Ms42Wifi::Ota::processUpdate(monitor, restartRequested);
+        if (Ms42Wifi::Ota::updating()) return;
         using namespace UsbHostRuntime;
         const uint32_t now = millis();
         if (restartRequested) {
@@ -179,7 +180,7 @@ public:
     }
 
     void acquire(Ms42::Monitor& monitor, uint32_t now) {
-        if (Ms42Wifi::updating()) return;
+        if (Ms42Wifi::Ota::updating()) return;
         if (!transportReady()) {
             trackingStable = false;
             phase = restartRequested ? "restarting" : stage == UsbStage::Ftdi ? "ftdi" :

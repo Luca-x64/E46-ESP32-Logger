@@ -2,10 +2,9 @@
 #include <Wire.h>
 #include "ssd1309.h"
 
-class Ms42Oled final : public DisplayUi::Renderer {
+class Ms42Oled {
     Ssd1309::Panel panel_{DisplayConfig::oledAddress};
     OledLayout::Frame frame_{};
-    const bool simulated_;
     bool seenData_ = false;
     bool busReady_ = false;
     uint8_t wireError_ = 0;
@@ -25,7 +24,6 @@ class Ms42Oled final : public DisplayUi::Renderer {
         return wireError_ == 0;
     }
 public:
-    explicit Ms42Oled(bool simulated = false) : simulated_(simulated) {}
 
     const char* status() const {
         switch (panel_.state()) {
@@ -33,7 +31,6 @@ public:
         case Ssd1309::State::Initializing: return "initializing";
         case Ssd1309::State::TransferFailed: return "transfer_failed";
         case Ssd1309::State::Ready: return "ready";
-        case Ssd1309::State::Testing: return "testing";
         default: return "probing";
         }
     }
@@ -41,14 +38,9 @@ public:
     uint8_t address() const { return panel_.address(); }
     uint8_t wireError() const { return wireError_; }
 
-    void startTest(uint32_t now) {
-        panel_.startTest(now,
-            [this](auto addr, auto control, auto data, auto size) { return send(addr, control, data, size); });
-    }
-
-    void present(const DisplayUi::PageView& view) override {
+    void present(const DisplayUi::PageView& view) {
         seenData_ |= view.fresh;
-        frame_ = OledLayout::rasterize(OledLayout::compose(view, seenData_, simulated_));
+        frame_ = OledLayout::rasterize(OledLayout::compose(view, seenData_));
     }
 
     void poll(uint32_t now) {

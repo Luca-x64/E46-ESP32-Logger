@@ -10,7 +10,7 @@ inline uint32_t age(uint32_t now,uint32_t then) { return now-then; }
 enum class Metric : uint8_t { Rpm,Speed,Coolant,Intake,Oil,Ambient,Maf,Load,
   Voltage,Stft1,Ltft1,Stft2,Ltft2,O2_1,O2_2,O2_3,O2_4,
   Lambda1,Lambda2,Lambda3,Lambda4,Count };
-enum class Source : uint8_t { Obd,Can,Sensor,Ms42 };
+enum class Source : uint8_t { Obd,Can,Sensor };
 struct Sample { float value=0; uint32_t at=0; bool valid=false; Source source=Source::Obd; };
 struct Store {
   std::array<Sample,static_cast<size_t>(Metric::Count)> values{};
@@ -148,19 +148,5 @@ public:
     if(direction!=held && allowed(now,ttl))move(direction);
     held=direction;wheelAt=now;
   }
-};
-class Button {
-  bool raw=false,stable=false;uint32_t changed=0;
-public:
-  bool update(bool pressed,uint32_t now,uint32_t debounce) {
-    if(pressed!=raw){raw=pressed;changed=now;}
-    if(raw!=stable && age(now,changed)>=debounce){stable=raw;return stable;}
-    return false;
-  }
-};
-// Future display implements this without depending on bus drivers or pin wiring.
-struct Renderer {
-  virtual ~Renderer()=default;
-  virtual void render(const Page&,const Store&,uint32_t now)=0;
 };
 }

@@ -64,8 +64,6 @@ class Capture {
     uint32_t run_ = 0;
     bool active_ = false;
 public:
-    bool active() const { return active_; }
-
     template<class Sink>
     bool command(Ms42::Monitor& monitor, Ms42::Command request, uint32_t now,
                  uint64_t bootMs, Sink& sink) {

@@ -1,0 +1,182 @@
+#include <Arduino.h>
+#include <driver/twai.h>
+#include <driver/uart.h>
+#include <CarCore.h>
+#include <KLine.h>
+#include "gpio_config.h"
+#include "vehicle_profile.h"
+
+namespace {
+using namespace car;
+Store dataStore;
+Navigation navigation;
+Board::Button button;
+IbusParser ibusParser;
+bool canRunning=false,ibusRunning=false,configOk=false;
+uint32_t canFrames=0,ibusFrames=0,logDropped=0,uartErrors=0;
+QueueHandle_t ibusEvents=nullptr;
+
+class EspKWire final:public KWire {
+  HardwareSerial serial{1};bool started=false;
+public:
+  void gpioMode()override{
+    if(started){serial.end();started=false;}
+    digitalWrite(cfg::kTx,HIGH);pinMode(cfg::kTx,OUTPUT);pinMode(cfg::kRx,INPUT);
+  }
+  void level(bool high)override{digitalWrite(cfg::kTx,high?HIGH:LOW);}
+  bool rxHigh()override{return digitalRead(cfg::kRx)==HIGH;}
+  void uartMode(uint32_t baud)override{serial.begin(baud,SERIAL_8N1,cfg::kRx,cfg::kTx);started=true;}
+  int read()override{return serial.available()?serial.read():-1;}
+  void write(uint8_t b)override{serial.write(b);}
+  void clear()override{while(serial.available())serial.read();}
+} kWire;
+constexpr KSettings kSettings{};
+KLine diagnostic(kWire,dataStore,kSettings);
+
+// Non-blocking console sink: drop a complete line if UART0 cannot accept it.
+void emit(const char* line){
+  const size_t n=strlen(line);
+  if(Serial && Serial.availableForWrite()>=int(n))Serial.write(reinterpret_cast<const uint8_t*>(line),n);
+  else ++logDropped;
+}
+void renderPage(uint32_t now) {
+  const auto& page = pages[navigation.index()];
+  char line[160];
+  snprintf(line, sizeof(line), "PAGE %u %s\n", unsigned(navigation.index() + 1), page.title);
+  emit(line);
+  for (Metric m : page.metrics) {
+    const auto& v = dataStore.values[static_cast<size_t>(m)];
+    if (dataStore.fresh(m, now, cfg::staleMs)) {
+      snprintf(line, sizeof(line), "%s=%.3f %s age=%lu source=%u\n", name(m), double(v.value),
+               unit(m), (unsigned long)age(now, v.at), unsigned(v.source));
+    } else {
+      snprintf(line, sizeof(line), "%s=-- (%s)\n", name(m), v.valid ? "scaduto" : "non disponibile");
+    }
+    emit(line);
+  }
+}
+
+void capture(const Frame& f,uint32_t now){
+  if(!cfg::rawLog)return;
+  char line[240];int pos=snprintf(line,sizeof(line),"RAW %lu %s %lX %c %u",(unsigned long)now,
+    f.bus==Frame::Bus::Can?"CAN":"IBUS",(unsigned long)f.id,f.extended?'E':'S',f.len);
+  for(unsigned i=0;i<f.len && pos<int(sizeof(line))-4;++i)pos+=snprintf(line+pos,sizeof(line)-pos," %02X",f.data[i]);
+  snprintf(line+pos,sizeof(line)-pos,"\n");emit(line);
+}
+void handleFrame(const Frame& f,uint32_t now){
+  capture(f,now);
+  for(const auto& signal:profile::canSignals)signal.apply(f,dataStore,now);
+  // Ambiguous cruise matches fail closed. A wheel rule cannot set cruise state.
+  bool off=profile::cruiseOff.matches(f),on=profile::cruiseOn.matches(f);
+  if(off || on)navigation.cruise(off && !on,now);
+  bool up=profile::wheelUp.matches(f),down=profile::wheelDown.matches(f);
+  if(profile::wheelRelease.matches(f))navigation.wheel(0,now,cfg::cruiseFreshMs,cfg::wheelReleaseMs);
+  else if(up!=down)navigation.wheel(up?1:-1,now,cfg::cruiseFreshMs,cfg::wheelReleaseMs);
+}
+bool validateConfig() {
+  Board::Pin pins[6];
+  size_t count = 0;
+  if (cfg::enableCan) {
+    pins[count++] = {cfg::canRx, false};
+    pins[count++] = {cfg::canTx, true};
+  }
+  if (cfg::enableK) {
+    pins[count++] = {cfg::kRx, false};
+    pins[count++] = {cfg::kTx, true};
+  }
+  if (cfg::enableIbus) pins[count++] = {cfg::ibusRx, false};
+  if (Board::buttonPin >= 0) pins[count++] = {Board::buttonPin, false};
+  return Board::validPins(pins, count) && kSettings.pollMs >= 55 &&
+         kSettings.interByteMs >= 5 && kSettings.interByteMs <= 20;
+}
+
+bool startCan(){
+  twai_general_config_t g=TWAI_GENERAL_CONFIG_DEFAULT(gpio_num_t(cfg::canTx),gpio_num_t(cfg::canRx),TWAI_MODE_LISTEN_ONLY);
+  g.tx_queue_len=0;g.rx_queue_len=64;
+  twai_timing_config_t t;
+  switch(cfg::canBitrate){
+    case 1000000:t=TWAI_TIMING_CONFIG_1MBITS();break;
+    case 500000:t=TWAI_TIMING_CONFIG_500KBITS();break;
+    case 250000:t=TWAI_TIMING_CONFIG_250KBITS();break;
+    case 125000:t=TWAI_TIMING_CONFIG_125KBITS();break;
+    case 100000:t=TWAI_TIMING_CONFIG_100KBITS();break;
+    default:return false;
+  }
+  twai_filter_config_t filter=TWAI_FILTER_CONFIG_ACCEPT_ALL();
+  if(twai_driver_install(&g,&t,&filter)!=ESP_OK)return false;
+  if(twai_start()!=ESP_OK){twai_driver_uninstall();return false;}return true;
+}
+bool startIbus(){
+  uart_config_t c{};c.baud_rate=cfg::ibusBaud;c.data_bits=UART_DATA_8_BITS;
+  c.parity=UART_PARITY_EVEN;c.stop_bits=UART_STOP_BITS_1;c.flow_ctrl=UART_HW_FLOWCTRL_DISABLE;
+  c.source_clk=UART_SCLK_APB;
+  if(uart_param_config(UART_NUM_2,&c)!=ESP_OK)return false;
+  // No TX GPIO is ever assigned to the cabin bus.
+  if(uart_set_pin(UART_NUM_2,UART_PIN_NO_CHANGE,cfg::ibusRx,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE)!=ESP_OK)return false;
+  return uart_driver_install(UART_NUM_2,512,0,20,&ibusEvents,0)==ESP_OK;
+}
+} // namespace
+
+void setup() {
+  Board::beginConsole();
+  configOk = validateConfig();
+  Serial.printf("CONFIG valid=%s CAN=%s KLINE=%s IBUS=%s button=%d\n",
+    configOk ? "yes" : "no", cfg::enableCan ? "enabled" : "disabled",
+    cfg::enableK ? "enabled" : "disabled", cfg::enableIbus ? "enabled" : "disabled",
+    Board::buttonPin);
+  if(!configOk)return;
+  button.begin();
+  if(cfg::enableCan)canRunning=startCan();
+  if(cfg::enableIbus)ibusRunning=startIbus();
+  if(cfg::enableK)diagnostic.begin(millis());
+}
+void loop() {
+  const auto now = millis();
+  static uint32_t lastRender = 0;
+  static size_t lastPage = std::size(pages);
+  if (!configOk) {
+    if (age(now, lastRender) > 1000) {
+      emit("ERROR configurazione GPIO/timing non valida; interfacce ferme\n");
+      lastRender = now;
+    }
+    delay(1);
+    return;
+  }
+  if(cfg::enableK)diagnostic.tick(now);
+  if(canRunning){
+    twai_message_t msg;
+    for(unsigned i=0;i<32 && twai_receive(&msg,0)==ESP_OK;++i){
+      if(msg.rtr || msg.data_length_code>8)continue;
+      Frame f;f.id=msg.identifier;f.extended=msg.extd;f.len=msg.data_length_code;
+      memcpy(f.data.data(),msg.data,f.len);++canFrames;handleFrame(f,now);
+    }
+  }
+  if(ibusRunning){
+    uart_event_t event;bool corrupt=false;
+    for(unsigned i=0;i<20 && xQueueReceive(ibusEvents,&event,0)==pdTRUE;++i){
+      if(event.type==UART_FIFO_OVF || event.type==UART_BUFFER_FULL || event.type==UART_PARITY_ERR || event.type==UART_FRAME_ERR){corrupt=true;++uartErrors;}
+    }
+    if(corrupt){uart_flush_input(UART_NUM_2);ibusParser.reset();}
+    uint8_t bytes[64];int n=uart_read_bytes(UART_NUM_2,bytes,sizeof(bytes),0);
+    for(int i=0;i<n;++i){Frame f;if(ibusParser.feed(bytes[i],now,f)){++ibusFrames;handleFrame(f,now);}}
+  }
+  if (button.pressed(now)) navigation.move(1);
+  for (unsigned i = 0; i < 8 && Serial.available(); ++i) {
+    if (Serial.read() == 'n') navigation.move(1);
+  }
+  if (age(now, lastRender) >= 1000 || lastPage != navigation.index()) {
+    renderPage(now);
+    char line[240];
+    snprintf(line,sizeof(line),"STATUS CAN=%s/%lu IBUS=%s/%lu K=%s replies=%lu err=%lu timeout=%lu kw=%lu drop=%lu\n",
+      canRunning?"on":(cfg::enableCan?"failed":"disabled"),(unsigned long)canFrames,
+      ibusRunning?"on":(cfg::enableIbus?"failed":"disabled"),(unsigned long)ibusFrames,
+      diagnostic.stateName(),(unsigned long)diagnostic.responses,(unsigned long)diagnostic.errors,
+      (unsigned long)diagnostic.timeouts,(unsigned long)diagnostic.unsupportedKeywords,(unsigned long)logDropped);emit(line);
+    snprintf(line,sizeof(line),"DETAIL ecu=%d keywords=%02X/%02X nrc=%02X ibus_checksum_or_gap=%lu uart_errors=%lu\n",
+      diagnostic.selectedEcu(),diagnostic.keyword1(),diagnostic.keyword2(),diagnostic.lastNegative,
+      (unsigned long)ibusParser.errors,(unsigned long)uartErrors);emit(line);
+    lastRender = now;
+    lastPage = navigation.index();
+  }
+  delay(1);
+}

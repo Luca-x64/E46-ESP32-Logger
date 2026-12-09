@@ -6,17 +6,15 @@ import re
 import sys
 import time
 from ms42_terminal import TerminalKeyboard
-from ms42_recording import DEFAULT_LOG_DIR, RealtimeLog, send_command
-from ms42_gear import GearEstimator, DIFFERENTIAL_RATIO, GEAR_RATIOS
+from ms42_recording import DEFAULT_LOG_DIR, RealtimeLog, close_console, console_port, save_session, send_command
+from ms42_gear import GearEstimator
 from display_config import DEFAULT_CONFIG, FIELDS, config_id, load_config, pages_id
-from display_output import ConsolePageRenderer, JsonPageRenderer, page_view
 
 
 class Dashboard:
-    def __init__(self, config=None, renderer=None):
+    def __init__(self, config=None):
         self.config = config if config is not None else load_config()
         self.page_index = 0
-        self.page_renderer = renderer or ConsolePageRenderer()
         self.board_config = None
         self.board_pages = None
         self.status = {}
@@ -114,25 +112,38 @@ class Dashboard:
             self.gear_from_mcu = False
             self.notice = 'Collegamento cambiato; attendere FTDI pronto.'
 
-    def next_page(self, port=None, recorder=None):
-        if port is not None and self.board_config is not None:
+    def next_page(self, port, recorder):
+        if self.board_config is not None:
             if not self.pages_match():
                 self.notice = 'Pagine non sincronizzate: aggiornare il firmware prima di navigare.'
                 return
             send_command(port, 'n', recorder)
         else:
-            # Demo / older firmware: local navigation, no vehicle command.
+            # Firmware without page synchronization: local navigation, no vehicle command.
             self.page_index = (self.page_index + 1) % len(self.config['pages'])
-
-    def view(self, now):
-        return page_view(self.config['pages'][self.page_index], self.page_index,
-                         len(self.config['pages']), self.values, self.fresh(now), self.gear_value)
-
-    def overview(self, now):
-        page = dict(id='overview', title='RIEPILOGO GENERALE - tutti i dati', layout='grid', fields=list(FIELDS))
-        view = page_view(page, 0, 1, self.values, self.fresh(now), self.gear_value)
-        view['overview'] = True
-        return view
+    def render_page(self, page, title, fresh):
+        lines = [title]
+        cells = []
+        notes = {}
+        compact = page['layout'] == 'grid'
+        for key in page['fields']:
+            label, unit, decimals, note = FIELDS[key]
+            number = None
+            if fresh and not key.startswith('ltft_'):
+                number = self.gear_value if key == 'gear' else self.values.get(key)
+            value = '--' if number is None else f'{number:.{decimals}f}' + (f' {unit}' if unit else '')
+            if compact:
+                cells.append(f'{label:<18} {value:>13}' + (' *' if note else '  '))
+                if note:
+                    notes.setdefault(note, []).append(label)
+            else:
+                cells.append(f'  {label:<17}{value:>20}' + (f'  {note}' if note else ''))
+        if compact:
+            lines.extend('  ' + ' | '.join(cells[i:i + 2]) for i in range(0, len(cells), 2))
+            lines.extend('  * ' + ', '.join(labels) + ': ' + note for note, labels in notes.items())
+        else:
+            lines.extend(cells)
+        return '\n'.join(lines)
 
     def fresh(self, now):
         if self.status_at is None or self.status.get('ready') != 'yes' or self.status.get('data') != 'fresh':
@@ -144,111 +155,59 @@ class Dashboard:
         except (KeyError, ValueError):
             return False
 
-    def render(self, now, demo=False):
+    def render(self, now):
         fresh = self.fresh(now)
         connected = self.status_at is not None and now - self.status_at < 2.5
         state = self.status.get('state', 'in attesa') if connected else 'console non disponibile'
         data = 'aggiornati' if fresh else 'non disponibili / scaduti'
+        pages = self.config['pages']
+        page = pages[self.page_index]
+        title = f'Pagina {self.page_index + 1}/{len(pages)} - {page["title"]}'
+        overview = dict(layout='grid', fields=FIELDS)
         return '\n'.join([
-            'BMW E46 - MS42' + ('  [DEMO: nessun collegamento]' if demo else ''),
+            'BMW E46 - MS42',
             f'Stato: {state} | Dati: {data}',
             '',
-            ConsolePageRenderer().render(self.overview(now)),
+            self.render_page(overview, 'RIEPILOGO GENERALE - tutti i dati', fresh),
             '',
             'PAGINA SELEZIONATA - pulsante / N / Spazio',
-            self.page_renderer.render(self.view(now)),
+            self.render_page(page, title, fresh),
             '',
             f'Campioni: {self.status.get("samples", "--")} | salvati: {self.saved_samples} | aggiornamento circa 1 s',
             'USB: ' + (' | '.join(f'{key}={self.transport.get(key, "--")}'
                                   for key in ('rx', 'tx', 'errors', 'dropped')) if connected else '--'),
-            f'Log: {self.recording or "disattivati (demo)"}',
+            f'Log: {self.recording or "in attesa"}',
             '[N / Spazio] Pagina successiva  [L] Avvia letture  [S] Stop  [Q] Stop ed esci',
             ('Pagine: configurazione MCU diversa' if self.board_config is not None and not self.pages_match()
              else 'Pagine: sincronizzate con ESP32' if self.board_config else 'Pagine: locali; pulsante richiede firmware aggiornato'),
-            'Marcia: ' + ('ESP32' if self.gear_from_mcu else 'calcolo PC (demo o firmware precedente)'),
+            'Marcia: ' + ('ESP32' if self.gear_from_mcu else 'calcolo PC (firmware precedente)'),
             self.notice,
         ])
-
-
-def stop_and_confirm(port, dashboard, receive, seconds=3, recorder=None):
-    send_command(port, 'STOP_MS42', recorder)
-    # Do not accept a status left over from before STOP.
-    dashboard.status = {}
-    dashboard.last_command = {}
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        receive()
-        accepted = dashboard.last_command.get('accepted') == 'yes'
-        command_state = dashboard.last_command.get('state')
-        stopped = ('stopped', 'limit', 'fault', 'disconnected')
-        if accepted and (command_state in stopped or
-                         (command_state == 'stopping' and dashboard.status.get('state') in stopped)):
-            return True
-    return False
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', default='COM5' if sys.platform == 'win32' else None)
     parser.add_argument('--list-ports', action='store_true', help='Elenca le seriali senza aprirle')
-    parser.add_argument('--demo', action='store_true', help='Preview only: never opens a serial port')
-    parser.add_argument('--demo-gear', type=int, choices=range(1, 6),
-                        help='Simulate a forward gear at 2000 rpm (requires --demo)')
-    parser.add_argument('--once', action='store_true', help='Print one demo screen and exit')
     parser.add_argument('--log-dir', type=Path, default=DEFAULT_LOG_DIR,
                         help='Automatic session folder (default: logs/realtime)')
     parser.add_argument('--pages', type=Path, default=DEFAULT_CONFIG, help='Page and wiring JSON configuration')
-    parser.add_argument('--page', help='Initial page ID for offline preview')
-    parser.add_argument('--output', choices=('console', 'json'), default='console', help='JSON page view is available with --demo --once')
     args = parser.parse_args()
     if args.list_ports:
         from serial.tools.list_ports import comports
         for port_info in comports():
             print(f'{port_info.device}: {port_info.description} [{port_info.hwid}]')
         return 0
-    if not args.demo and not args.port:
+    if not args.port:
         parser.error('Specificare --port /dev/ttyACM0 (o la porta mostrata da --list-ports)')
-    if args.once and not args.demo:
-        parser.error('--once requires --demo')
-    if args.demo_gear and not args.demo:
-        parser.error('--demo-gear requires --demo')
-    if args.output == 'json' and not (args.demo and args.once):
-        parser.error('--output json requires --demo --once')
-    if args.page and not args.demo:
-        parser.error('--page selects an offline preview; live navigation uses N or the button')
     try:
         dashboard = Dashboard(load_config(args.pages))
     except (OSError, ValueError, TypeError) as exc:
         parser.error(str(exc))
-    if args.page:
-        ids = [page['id'] for page in dashboard.config['pages']]
-        if args.page not in ids:
-            parser.error('Unknown page ID')
-        dashboard.page_index = ids.index(args.page)
-    if args.demo:
-        rpm, speed, samples = 753, 0, 1
-        if args.demo_gear:
-            rpm, samples = 2000, 2
-            speed = round(rpm * 60 * dashboard.gear_estimator.circumference_mm /
-                          (GEAR_RATIOS[args.demo_gear - 1] * DIFFERENTIAL_RATIO * 1_000_000))
-        now = time.monotonic()
-        for sample in range(1, samples + 1):
-            at = now - samples + sample
-            dashboard.feed(f'MS42_MONITOR state=running ready=yes samples={sample} data=fresh age_ms=0 mode=live', at)
-            dashboard.feed(f'MS42_DATA rpm={rpm} speed_kph={speed} coolant_c=58.50 oil_candidate_c=38.77', at)
-            dashboard.feed('MS42_DATA intake_c=25.50 battery_v=13.663 maf_g_s=3.472 stft_b1_pct=4.823 stft_b2_pct=6.540', at)
-        dashboard.notice = ('SIMULAZIONE marcia a 2000 rpm; nessuna misura attuale.' if args.demo_gear
-                            else 'Esempio dai dati registrati; non sono letture attuali.')
-        if args.once:
-            print(JsonPageRenderer().render(dashboard.view(time.monotonic())) if args.output == 'json'
-                  else dashboard.render(time.monotonic(), demo=True))
-            return 0
     if not sys.stdin.isatty():
-        parser.error('Aprire in un terminale interattivo; --demo --once funziona anche senza terminale.')
-    if not args.demo:
-        import serial
+        parser.error('Aprire in un terminale interattivo.')
     port, recorder = None, None
-    session_error, confirmed = None, None
+    session_error = None
 
     def receive(strict_log=True):
         for line in recorder.receive(port.read(port.in_waiting or 1)):
@@ -257,38 +216,29 @@ def main():
         if strict_log:
             recorder.check()
 
-    exit_code = 0
     with TerminalKeyboard() as keyboard:
         try:
-            if not args.demo:
-                recorder = RealtimeLog(args.log_dir, args.port, 'dashboard')
-                dashboard.recording = str(recorder.directory.relative_to(DEFAULT_LOG_DIR.parent.parent)) if recorder.directory.is_relative_to(DEFAULT_LOG_DIR.parent.parent) else str(recorder.directory)
-                port = serial.Serial(port=None, baudrate=115200, timeout=.05, write_timeout=1)
-                port.dtr = port.rts = False
-                port.port = args.port
-                port.open()  # Passive startup: no LIVE or reset commands.
+            port = console_port(args.port, timeout=.05)
+            recorder = RealtimeLog(args.log_dir, args.port, 'dashboard')
+            dashboard.recording = str(recorder.directory.relative_to(DEFAULT_LOG_DIR.parent.parent)) if recorder.directory.is_relative_to(DEFAULT_LOG_DIR.parent.parent) else str(recorder.directory)
+            port.open()  # Passive startup: no LIVE or reset commands.
             print('\x1b[2J\x1b[?25l', end='')
             last_render = 0
             while True:
-                if port:
-                    receive()
-                else:
-                    time.sleep(.05)
+                receive()
                 key = keyboard.read()
                 if key:
                     if key in ('q', '\x03'):
                         break
                     if key in ('n', ' '):
                         dashboard.next_page(port, recorder)
-                    if port and key in ('l', 's'):
+                    if key in ('l', 's'):
                         command = 'LIVE_MS42' if key == 'l' else 'STOP_MS42'
                         send_command(port, command, recorder)
                         dashboard.notice = 'Avvio richiesto...' if key == 'l' else 'STOP richiesto...'
                 now = time.monotonic()
                 if now - last_render > .2:
-                    if args.demo:
-                        dashboard.status_at = now
-                    screen = dashboard.render(now, args.demo)
+                    screen = dashboard.render(now)
                     print('\x1b[H' + '\n'.join(line + '\x1b[K' for line in screen.splitlines()) + '\x1b[J', end='', flush=True)
                     last_render = now
         except KeyboardInterrupt:
@@ -297,37 +247,13 @@ def main():
             session_error = str(exc)
             dashboard.notice = str(exc)
             print('\nErrore collegamento:', exc)
-            exit_code = 1
         finally:
             print('\x1b[?25h\n', end='', flush=True)
-            if port and port.is_open:
-                try:
-                    confirmed = stop_and_confirm(port, dashboard, lambda: receive(False), recorder=recorder)
-                    print('STOP confermato.' if confirmed else 'STOP inviato ma non confermato: verificare la scheda.')
-                    if not confirmed:
-                        exit_code = 1
-                        session_error = session_error or 'STOP non confermato'
-                except OSError as exc:
-                    session_error = str(exc)
-                    print('Impossibile confermare STOP:', exc)
-                    exit_code = 1
-                try:
-                    port.close()
-                except OSError as exc:
-                    session_error = str(exc)
-                    exit_code = 1
-            if recorder:
-                recorder.close(stop_confirmed=confirmed, error=session_error)
-                print('Sessione salvata in:', recorder.directory)
-                if recorder.report:
-                    print('Report HTML salvato in:', recorder.report)
-                if recorder.report_error:
-                    print('Errore report HTML:', recorder.report_error)
-                    exit_code = 1
-                if recorder.error:
-                    print('Errore registrazione:', recorder.error)
-                    exit_code = 1
-    return exit_code
+            confirmed, session_error = close_console(
+                port, dashboard, lambda: receive(False), recorder, stop_timeout=3, error=session_error,
+            )
+            saved = save_session(recorder, stop_confirmed=confirmed, error=session_error)
+    return int(session_error is not None or not saved)
 
 
 if __name__ == '__main__':

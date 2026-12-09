@@ -12,7 +12,6 @@ const char* state();
 const char* error();
 uint32_t used();
 bool list(uint64_t before, TripInfo* out, size_t& count, bool& more);
-enum class ReadResult { Ok, Missing, IoError, Unavailable };
-ReadResult read(uint64_t trip, uint32_t offset, TripRecord* out, size_t& count, uint32_t& total);
+TripArchive::ReadResult read(uint64_t trip, uint32_t offset, TripRecord* out, size_t& count, uint32_t& total);
 }
 

@@ -1,28 +1,13 @@
 #pragma once
 #include <Arduino.h>
-#include "display_ui.h"
+#include <iterator>
+#include "display_config_generated.h"
 
 namespace DisplayGpio {
-class Button {
-    DisplayUi::ForwardButton debounce_;
-    const int pin_;
-public:
-    explicit Button(int pin = DisplayConfig::buttonPin) : pin_(pin) {}
-
-    void begin() {
-        if (pin_ >= 0)
-            pinMode(pin_, DisplayConfig::buttonActiveLow ? INPUT_PULLUP : INPUT_PULLDOWN);
-    }
-
-    bool pressed(uint32_t now) {
-        return pin_ >= 0 &&
-            debounce_.update(digitalRead(pin_) == (DisplayConfig::buttonActiveLow ? LOW : HIGH),
-                             now, DisplayConfig::debounceMs);
-    }
-};
-
 class Digit {
-    char last_ = ' ';
+    // Bit order a,b,c,d,e,f,g. Index zero is the dash for unavailable gear.
+    static constexpr uint8_t masks[] = {0x40, 0x06, 0x5b, 0x4f, 0x66, 0x6d};
+    uint8_t last_ = 0;
 public:
     void begin() {
         if constexpr (DisplayConfig::digitEnabled) {
@@ -30,20 +15,21 @@ public:
                 digitalWrite(pin, DisplayConfig::commonAnode ? HIGH : LOW);
                 pinMode(pin, OUTPUT);
             }
-            last_ = ' ';
+            last_ = 0;
         }
     }
 
-    void show(char symbol) {
-        if (!DisplayConfig::digitEnabled || last_ == symbol) return;
+    void showGear(unsigned gear) {
+        if constexpr (!DisplayConfig::digitEnabled) return;
+        const auto mask = masks[gear < std::size(masks) ? gear : 0];
+        if (last_ == mask) return;
         for (const int pin : DisplayConfig::segmentPins)
             digitalWrite(pin, DisplayConfig::commonAnode ? HIGH : LOW);
-        for (unsigned segment = 0; segment < std::size(DisplayConfig::segmentPins); ++segment)
-            digitalWrite(DisplayConfig::segmentPins[segment],
-                         DisplayUi::digitSegmentLevel(symbol, segment, DisplayConfig::commonAnode) ? HIGH : LOW);
-        last_ = symbol;
+        for (unsigned segment = 0; segment < std::size(DisplayConfig::segmentPins); ++segment) {
+            if (mask & (1u << segment))
+                digitalWrite(DisplayConfig::segmentPins[segment], DisplayConfig::commonAnode ? LOW : HIGH);
+        }
+        last_ = mask;
     }
-
-    void showGear(unsigned gear) { show(DisplayUi::gearSymbol(gear)); }
 };
 } // namespace DisplayGpio

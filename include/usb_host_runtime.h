@@ -3,31 +3,17 @@
 #include <usb/usb_host.h>
 #include <freertos/task.h>
 #include <atomic>
-#ifndef USB_PROBE_ENUMERATION_ONLY
-#define USB_PROBE_ENUMERATION_ONLY 0
-#endif
-#if USB_PROBE_ENUMERATION_ONLY != 0 && USB_PROBE_ENUMERATION_ONLY != 1
-#error "USB_PROBE_ENUMERATION_ONLY must be 0 or 1"
-#endif
-#if !USB_PROBE_ENUMERATION_ONLY
 #include "ftdi_host.h"
-#endif
-// One instance per firmware; event-loop ownership matches the standalone probe.
+
 namespace UsbHostRuntime {
-#if !USB_PROBE_ENUMERATION_ONLY
 FtdiHost ftdi;
-#endif
 usb_host_client_handle_t client = nullptr;
 usb_device_handle_t device = nullptr;
 uint8_t pendingAddress = 0;
 uint32_t connectionEpoch = 0;
-bool serialEven = false;
 bool deviceGone = false;
 bool ready = false;
-uint32_t connectedCount = 0;
-uint32_t disconnectedCount = 0;
 uint32_t lastStatus = 0;
-uint16_t vendorId = 0, productId = 0;
 std::atomic<int> daemonError{ESP_OK};
 #ifdef CAR_ENABLE_MS42_WIFI
 bool installed = false;
@@ -77,24 +63,11 @@ void clientEvent(const usb_host_client_event_msg_t* event, void*) {
   }
 }
 
-void showStatus() {
-  usb_host_lib_info_t info{};
-  const esp_err_t err = usb_host_lib_info(&info);
-  if (err != ESP_OK) {
-    reportError("lib_info", err);
-    return;
-  }
-  Serial.printf("USB_STATUS host=ready devices=%d opened=%s vid=%04X pid=%04X connects=%lu disconnects=%lu\n",
-                info.num_devices, device ? "yes" : "no", unsigned(vendorId),
-                unsigned(productId), (unsigned long)connectedCount,
-                (unsigned long)disconnectedCount);
-}
-
 void openPendingDevice() {
   const uint8_t address = pendingAddress;
   pendingAddress = 0;
   if (device) {
-    Serial.println("USB_NOTICE extra_device_ignored; probe supports one direct device");
+    Serial.println("USB_NOTICE extra_device_ignored; only one direct device is supported");
     return;
   }
   esp_err_t err = usb_host_device_open(client, address, &device);
@@ -103,10 +76,6 @@ void openPendingDevice() {
     reportError("device_open", err);
     return;
   }
-#ifdef CAR_ENABLE_MS42_WIFI
-  vendorId = productId = 0;
-#endif
-  ++connectedCount;
   ++connectionEpoch;
   const usb_device_desc_t* descriptor = nullptr;
   err = usb_host_get_device_descriptor(device, &descriptor);
@@ -114,8 +83,8 @@ void openPendingDevice() {
     reportError("device_descriptor", err);
     return; // Keep open so DEV_GONE can be handled and close it on removal.
   }
-  vendorId = descriptor->idVendor;
-  productId = descriptor->idProduct;
+  const auto vendorId = descriptor->idVendor;
+  const auto productId = descriptor->idProduct;
   Serial.printf("USB_CONNECTED address=%u vid=%04X pid=%04X class=%02X\n",
                 unsigned(address), unsigned(vendorId), unsigned(productId),
                 unsigned(descriptor->bDeviceClass));
@@ -138,18 +107,14 @@ void openPendingDevice() {
   } else {
     reportError("config_descriptor", err);
   }
-#if !USB_PROBE_ENUMERATION_ONLY
   if (vendorId == 0x0403 && productId == 0x6001 && descriptor->bcdDevice == 0x0600 && configuration) {
-    ftdi.begin(client, device, configuration, serialEven);
+    ftdi.begin(client, device, configuration);
   } else {
     Serial.println("USB_NOTE unsupported_device; enumeration_only (FT232R requires bcdDevice=0600)");
   }
-#endif
-
 }
 
-void begin(bool evenParity=false) {
-  serialEven=evenParity;
+void begin() {
   usb_host_config_t hostConfig{};
   hostConfig.skip_phy_setup = false; // Let IDF configure the internal USB PHY.
   hostConfig.intr_flags = ESP_INTR_FLAG_LEVEL1;
@@ -203,9 +168,7 @@ void poll() {
   if (err != ESP_OK && err != ESP_ERR_TIMEOUT) { reportError("client_events", err); ready=false; return; }
 
   if (deviceGone) {
-#if !USB_PROBE_ENUMERATION_ONLY
     if (!ftdi.disconnect()) { delay(1); return; }
-#endif
     const esp_err_t closeErr = usb_host_device_close(client, device);
     if (closeErr != ESP_OK) {
       reportError("device_close", closeErr);
@@ -214,14 +177,10 @@ void poll() {
     }
     device = nullptr;
     deviceGone = false;
-    vendorId = productId = 0;
-    ++disconnectedCount;
     Serial.println("USB_DISCONNECTED");
   }
   if (pendingAddress) openPendingDevice();
-#if !USB_PROBE_ENUMERATION_ONLY
   ftdi.poll();
-#endif
 }
 
 bool healthy() { return ready && !deviceGone; }
@@ -239,7 +198,7 @@ RecoveryResult recover(bool restartHost) {
     const usb_config_desc_t* configuration = nullptr;
     if (usb_host_get_active_config_descriptor(device, &configuration) != ESP_OK)
       return RecoveryResult::Failed;
-    if (!ftdi.begin(client, device, configuration, serialEven))
+    if (!ftdi.begin(client, device, configuration))
       return RecoveryResult::Failed;
     ++connectionEpoch;
     return RecoveryResult::Complete;
@@ -251,7 +210,6 @@ RecoveryResult recover(bool restartHost) {
     if (usb_host_device_close(client, device) != ESP_OK) return RecoveryResult::Failed;
     device = nullptr;
     deviceGone = false;
-    vendorId = productId = 0;
     ++connectionEpoch;
   }
   if (client) {
@@ -272,7 +230,7 @@ RecoveryResult recover(bool restartHost) {
     installed = false;
   }
   pendingAddress = 0;
-  begin(serialEven);
+  begin();
   return ready ? RecoveryResult::Complete : RecoveryResult::Failed;
 }
 #endif

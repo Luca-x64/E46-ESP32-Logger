@@ -33,7 +33,7 @@ inline void text(Screen& screen, unsigned row, unsigned column, const char* valu
 inline void reading(char (&out)[32], const DisplayUi::Cell& cell, bool fresh, unsigned space) {
     std::memcpy(out, "--", 3);
     if (!fresh || !cell.value.valid || !std::isfinite(cell.value.number)) return;
-    const char* unit = cell.field->unit;
+    const char* unit = std::strcmp(cell.field->unit, "mg/ciclo") == 0 ? "mg/c" : cell.field->unit;
     for (int decimals = int(cell.field->decimals); decimals >= 0; --decimals) {
         const int size = std::snprintf(out, sizeof(out), "%.*f%s%s", decimals,
                                       cell.value.number, *unit && *unit != '%' ? " " : "", unit);
@@ -43,14 +43,15 @@ inline void reading(char (&out)[32], const DisplayUi::Cell& cell, bool fresh, un
 }
 
 inline const char* label(const DisplayConfig::Field& field) {
-    if (!std::strcmp(field.key, "radiator_candidate_c")) return "Uscita rad.*";
-    if (!std::strcmp(field.key, "oil_candidate_c")) return "Olio*";
-    if (!std::strcmp(field.key, "gear")) return "Marcia stim.";
+    if (!std::strcmp(field.key, "radiator_candidate_c")) return "Uscita rad";
+    if (!std::strcmp(field.key, "oil_candidate_c")) return "Olio";
+    if (!std::strcmp(field.key, "gear")) return "Marcia";
     if (!std::strcmp(field.key, "maf_g_s")) return "MAF";
+    if (!std::strcmp(field.key, "idle_actuator_pct")) return "Attuat. min.";
     return field.label;
 }
 
-inline Screen compose(const DisplayUi::PageView& view, bool seenData, bool simulated = false) {
+inline Screen compose(const DisplayUi::PageView& view, bool seenData) {
     Screen screen;
     for (auto& row : screen) row.fill(' ');
     if (!view.page) return screen;
@@ -62,8 +63,11 @@ inline Screen compose(const DisplayUi::PageView& view, bool seenData, bool simul
     if (!std::strcmp(title, "Tensione e aspirazione")) title = "Alimentazione";
     text(screen, 0, 0, title, right - 1);
     text(screen, 0, right, counter, cols);
-    screen[1].fill('-');
-    const bool grid = view.page->count > 5 || !std::strcmp(view.page->layout, "grid");
+    // A six-value list uses the separator row and keeps the last row for status.
+    constexpr unsigned maxListRows = rows - 2;
+    const bool grid = view.page->count > maxListRows || !std::strcmp(view.page->layout, "grid");
+    const unsigned firstRow = !grid && view.page->count == maxListRows ? 1 : 2;
+    if (firstRow == 2) screen[1].fill('-');
     const bool compact = grid && view.page->count > 4;
     for (unsigned i = 0; i < view.page->count; ++i) {
         const auto& cell = view.cells[i];
@@ -81,18 +85,16 @@ inline Screen compose(const DisplayUi::PageView& view, bool seenData, bool simul
         } else {
             reading(value, cell, view.fresh, 10);
             const unsigned column = cols - unsigned(std::strlen(value));
-            text(screen, i + 2, 0, name, column - 1);
-            text(screen, i + 2, column, value, cols);
+            text(screen, i + firstRow, 0, name, column - 1);
+            text(screen, i + firstRow, column, value, cols);
         }
     }
     const bool candidate = std::any_of(view.cells.begin(), view.cells.end(), [](const auto& cell) {
-        return cell.field && std::strchr(label(*cell.field), '*');
+        return cell.field && (!std::strcmp(cell.field->key, "oil_candidate_c") ||
+                              !std::strcmp(cell.field->key, "radiator_candidate_c"));
     });
     const char* status = seenData ? "DATI SCADUTI" : "ATTESA DATI ECU";
-    if (view.fresh) {
-        if (simulated) status = candidate ? "DEMO * NON VALIDATO" : "DEMO DATI SIMULATI";
-        else status = candidate ? "* NON VALIDATO" : "DATI LIVE";
-    }
+    if (view.fresh) status = candidate ? "TEMP. NON VALIDATE" : "DATI LIVE";
     text(screen, rows - 1, 0, status, cols);
     return screen;
 }

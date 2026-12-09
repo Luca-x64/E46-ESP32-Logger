@@ -2,7 +2,6 @@
 #include "ms42_ds2.h"
 #include "ms42_analog.h"
 #include "ms42_commands.h"
-#include <CarCore.h>
 
 namespace Ms42 {
 constexpr uint32_t monitorStaleMs=3000;
@@ -129,20 +128,4 @@ public:
  }
 };
 
-// Publish only compatible, named metrics. Candidate temperatures and mg/stroke
-// must not be mistaken for validated oil temperature or OBD load percent.
-inline void publishSnapshot(const AnalogSnapshot& s,car::Store& store,uint32_t at) {
- using car::Metric;using car::Source;
- store.put(Metric::Rpm,float(s.rpm),at,Source::Ms42);
- store.put(Metric::Speed,float(s.speedKph),at,Source::Ms42);
- store.put(Metric::Coolant,s.coolantC,at,Source::Ms42);
- store.put(Metric::Intake,s.intakeC,at,Source::Ms42);
- store.put(Metric::Voltage,s.batteryV,at,Source::Ms42);
- store.put(Metric::Maf,s.mafKgH/3.6f,at,Source::Ms42);
- store.put(Metric::Stft1,s.stftPercent[0],at,Source::Ms42);
- store.put(Metric::Stft2,s.stftPercent[1],at,Source::Ms42);
-}
-inline void invalidateMs42(car::Store& store) {
- for(auto& sample:store.values)if(sample.source==car::Source::Ms42)sample.valid=false;
-}
 } // namespace Ms42

@@ -14,33 +14,33 @@ PC ── USB-UART / porta COM ── ESP32-S3 ── USB/OTG host ── FT232R
 
 Il bridge USB-UART serve per upload e console a 115200 baud. Il cavo BMW USB-K+DCAN usa la porta nativa USB/OTG. Il FT232R è stato riconosciuto come `0403:6001` con `bcdDevice=0600`. [Contratto del trasporto](MS42.md#usb-host-e-ft232r)
 
-Il 12 novembre 2026 l’utente ha riferito di aver chiuso il ponte **USB-OTG**. Le prove successive hanno ottenuto enumerazione e letture MS42. Prima del ponte, con alimentazione da COM, le due piazzole misuravano circa 4,6 V e 1 V verso GND. L’identificazione della revisione PCB e il VBUS sotto carico restano da verificare. `IN-OUT` è una piazzola distinta. Qualunque modifica all’alimentazione richiede lo schema dell’esemplare. Con il ponte chiuso, alimenta da una sola sorgente finché non hai verificato l’isolamento delle porte. [Riferimento YD](https://github.com/vcc-gnd/YD-ESP32-S3) · [Cattura di riconnessione FTDI](../logs/reference/ftdi-hotplug-2026-11-12.txt)
+Il 12 novembre 2026 l’utente ha riferito di aver chiuso il ponte **USB-OTG**. Le prove successive hanno ottenuto enumerazione e letture MS42. Prima del ponte, con alimentazione da COM, le due piazzole misuravano circa 4,6 V e 1 V verso GND. L’identificazione della revisione PCB e il VBUS sotto carico restano da verificare. `IN-OUT` è una piazzola distinta. Qualunque modifica all’alimentazione richiede lo schema dell’esemplare. Con il ponte chiuso, alimenta da una sola sorgente finché non hai verificato l’isolamento delle porte. [Riferimento YD](https://github.com/vcc-gnd/YD-ESP32-S3)
 
 ## Configurazione del pannello
 
-Usa [config/display.json](../config/display.json) come fonte per il cablaggio attuale. Tutti i GPIO partono a `-1`. Scegli pin esposti sulla scheda e separa sempre i numeri GPIO dai numeri dei piedini del componente.
+Il profilo di build assegna GPIO4 al pulsante, GPIO3 a SCL e GPIO8 a SDA. Il digit è configurato ad anodo comune. I GPIO dei segmenti sono riportati nella tabella del 5161BS. [Profilo del pannello](../config/display.json)
 
 | Voce JSON | Impostazione |
 |---|---|
-| `button.gpio`, `active_low`, `debounce_ms` | GPIO o `-1`. `true` per pulsante verso GND con pull-up, `false` verso 3,3 V con pull-down. Antirimbalzo 10–200 ms, predefinito 35 |
+| `button.gpio`, `active_low`, `debounce_ms` | GPIO o `-1`. `true` per pulsante verso GND con pull-up, `false` verso 3,3 V con pull-down. Antirimbalzo ammesso da 10 a 200 ms, impostato a 35 ms |
 | `oled.enabled`, `scl`, `sda` | Abilita il modulo SSD1309 128×64 dopo aver assegnato clock e dati. Verifica alimentazione del modulo e livelli I²C a 3,3 V |
-| `oled.address`, `rotate_ms` | `0` per autodetect oppure `60`/`61` per `0x3C`/`0x3D`. Intervallo senza pulsante in ms, predefinito 8000, `0` disabilita la rotazione |
+| `oled.address`, `rotate_ms` | `0` per cercare l’indirizzo o `60`/`61` per fissarlo a `0x3C`/`0x3D`. Senza pulsante la rotazione usa `4000` ms nel profilo di build e `8000` ms se il campo è omesso. `0` la disattiva |
 | `gear_digit.enabled`, `common`, `segments` | Per una cifra con segmenti separati. Assegna sette GPIO distinti e usa `anode` o `cathode` secondo il componente |
 
-Il validatore rifiuta pin duplicati, configurazioni incomplete e pin riservati da questo profilo. Evita memoria, USB, strapping, console UART e RGB della scheda. Sul pulsante a quattro piedini usa due contatti di coppie diverse. Verifica la coppia premendo il pulsante a circuito spento. [GPIO ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/peripherals/gpio.html) · [Datasheet SSD1309](https://www.buydisplay.com/download/ic/SSD1309.pdf)
+Il validatore rifiuta pin duplicati tra le periferiche abilitate, configurazioni incomplete e pin riservati. Sul pulsante a quattro piedini usa due contatti di coppie diverse. Verifica la coppia premendo il pulsante a circuito spento. [GPIO ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/peripherals/gpio.html) · [Datasheet SSD1309](https://support.newhavendisplay.com/hc/en-us/articles/4414412545303-SSD1309)
 
 ### Pulsante e digit 5161BS
 
-Il seguente cablaggio è il riferimento storico della demo del 13 novembre. Verifica modello e polarità del componente prima di riprenderlo. Con anodo comune il firmware accende i segmenti portando le uscite a LOW. Con catodo comune le porta a HIGH. Usa una resistenza in serie per ogni segmento e livelli compatibili con i GPIO.
+Il profilo corrente assegna i segmenti in modo diverso dal cablaggio provato il 13 novembre. Con anodo comune il firmware accende i segmenti portando le uscite a LOW. Con catodo comune le porta a HIGH. Usa una resistenza in serie per ogni segmento e livelli compatibili con i GPIO.
 
-| Segmento o funzione | Piedino del 5161BS | Collegamento provato |
-|---|---|---|
-| a, b, c, d, e, f, g | 7, 6, 4, 2, 1, 9, 10 | GPIO 13, 14, 10, 9, 3, 12, 11, ciascuno tramite 330 Ω |
-| Anodi comuni | 3, 8 | 3,3 V |
-| Punto decimale | 5 | Scollegato |
-| Pulsante | Due contatti separati | GPIO4 e GND |
+| Segmento o funzione | Piedino del 5161BS | GPIO nel profilo corrente | Collegamento provato il 13 novembre |
+|---|---|---|---|
+| a, b, c, d, e, f, g | 7, 6, 4, 2, 1, 9, 10 | 18, 17, 16, 7, 5, 15, 6 | GPIO 13, 14, 10, 9, 3, 12, 11, ciascuno tramite 330 Ω |
+| Anodi comuni | 3, 8 | — | 3,3 V |
+| Punto decimale | 5 | — | Scollegato |
+| Pulsante | Due contatti separati | 4 | GPIO4 e GND |
 
-Vista frontale, con cifra diritta e punto in basso a destra, fila superiore `10 9 8 7 6` e inferiore `1 2 3 4 5`. Con `STRAP_JTAG_SEL=0`, verificato sulla scheda usata, GPIO3 è ammesso per SCL dell’OLED oppure per il segmento `e` del cablaggio storico. Il validatore impedisce di assegnarlo a entrambi. GPIO46 è escluso. [Datasheet 5161BS](https://www.ledtoplite.com/uploadfile/2014/0808/20140808114932726.pdf) · [Prova delle cifre](evidenze/5161bs-demo-2026-11-13.json)
+Vista frontale, con cifra diritta e punto in basso a destra, fila superiore `10 9 8 7 6` e inferiore `1 2 3 4 5`. Con `STRAP_JTAG_SEL=0`, verificato sulla scheda usata, GPIO3 è ammesso per SCL dell’OLED oppure per il segmento `e` del cablaggio storico. Il validatore impedisce di assegnarlo a entrambi. GPIO46 è escluso. [Datasheet 5161BS](https://www.ledtoplite.com/uploadfile/2014/0808/20140808114932726.pdf)
 
 ## Ruote e rapporti della vettura
 
@@ -50,4 +50,4 @@ La velocità teorica si calcola con `rpm × 60 × circonferenza_mm / (rapporto_m
 
 ## Installazione a bordo
 
-Da definire alimentazione automotive protetta, sorgente sottochiave e comportamento allo spegnimento. Le prove conservate usano il collegamento FTDI. CAN, I/K-bus abitacolo e una K-line diretta richiedono interfacce elettriche dedicate. Per il percorso attuale usa il cavo BMW e l’adattatore, senza trasferire segnali a livello veicolo sui GPIO. [Verifiche aperte](STATO_E_VERIFICHE.md#prossimi-passi)
+Restano da definire alimentazione protetta per uso automobilistico, sorgente sottochiave e comportamento allo spegnimento. Per CAN, K-Line diretta e I-bus usa interfacce elettriche dedicate compatibili con i GPIO a 3,3 V. [Percorso GPIO](ARCHITETTURA.md#percorso-gpio-per-can-k-line-e-i-bus)

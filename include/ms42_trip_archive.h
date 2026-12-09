@@ -96,7 +96,6 @@ class TripArchive {
     };
 
     TripStorage& storage_;
-    const uint32_t limit_;
     std::vector<Part> parts_;
     uint64_t lastTrip_ = 0, active_ = 0, lastSync_ = 0;
     uint32_t used_ = 0;
@@ -155,7 +154,7 @@ class TripArchive {
 
     bool reserve(uint32_t extra) {
         if (extra == 0) return true;
-        while (uint64_t(used_) + extra > limit_) {
+        while (uint64_t(used_) + extra > archiveLimit) {
             auto first = parts_.end(), last = parts_.end();
             for (auto begin = parts_.begin(); begin != parts_.end();) {
                 const auto id = begin->key.trip;
@@ -228,7 +227,7 @@ class TripArchive {
         return true;
     }
 public:
-    explicit TripArchive(TripStorage& storage, uint32_t limit = archiveLimit) : storage_(storage), limit_(limit) {}
+    explicit TripArchive(TripStorage& storage) : storage_(storage) {}
 
     void recover(PartKey key, uint32_t size) {
         lastTrip_ = std::max(lastTrip_, key.trip);

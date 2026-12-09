@@ -1,9 +1,8 @@
 #pragma once
 // GPIO numbers on YOUR board, NOT OBD/radio connector pin numbers.
 // This N16R8 board profile has no verified external-vehicle GPIO wiring yet.
-// -1 means unassigned. The BMW FT232R cable belongs on USB-OTG, not on these
-// pins; do not enable K-line until its USB Host/FTDI backend is implemented
-// and the OTG VBUS path has been measured.
+// -1 means unassigned. Direct vehicle buses are built only by the esp32s3 target.
+// The MS42 targets use the BMW FT232R cable on USB-OTG.
 // Enable an interface only after setting pins verified from the board schematic
 // and connecting a suitable 3.3 V automotive transceiver.
 #define CAR_CAN_RX -1

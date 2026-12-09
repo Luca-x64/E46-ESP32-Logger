@@ -10,7 +10,6 @@ class FtdiHost {
  usb_host_client_handle_t client=nullptr;
  usb_device_handle_t device=nullptr;
  Ftdi::Endpoints ep{};
- bool even=false;
  bool claimed=false,failed=false,closing=false,active=false;
  size_t step=0;
  uint32_t controlStarted=0;
@@ -37,16 +36,15 @@ class FtdiHost {
  FtdiHost(const FtdiHost&) = delete;
  FtdiHost& operator=(const FtdiHost&) = delete;
  Ftdi::Stats stats{}; uint32_t dropped=0,txBytes=0;
- bool begin(usb_host_client_handle_t c,usb_device_handle_t d,const usb_config_desc_t* cfg, bool evenParity=false) {
+ bool begin(usb_host_client_handle_t c,usb_device_handle_t d,const usb_config_desc_t* cfg) {
   // Do not replace handles while transfer callbacks still reference this object.
   if(device || !c || !d || !cfg) return false;
-  even=evenParity;
   client=c;device=d;step=0;failed=closing=active=false;stats={};dropped=txBytes=0;head=tail=used=0;
   if(!Ftdi::endpoints(reinterpret_cast<const uint8_t*>(cfg),cfg->wTotalLength,ep)) {fault("descriptors",-1);return false;}
   esp_err_t err=usb_host_interface_claim(c,d,ep.interface,0);
   if(err!=ESP_OK) {fault("claim",err);return false;} claimed=true;
   if(!allocate(control,8,0)||!allocate(rx,64,ep.in)||!allocate(tx,64,ep.out)) {fault("allocate",-1);return false;}
-  Serial.printf("FTDI_CONFIGURING interface=%u in=%02X out=%02X baud=9600 format=%s\n",ep.interface,ep.in,ep.out,even?"8E1":"8N1");
+  Serial.printf("FTDI_CONFIGURING interface=%u in=%02X out=%02X baud=9600 format=8E1\n",ep.interface,ep.in,ep.out);
   return true;
  }
  bool faulted() const {return failed;}
@@ -64,11 +62,11 @@ class FtdiHost {
    ++step;
   }
   if(step < sizeof(Ftdi::setup)/sizeof(Ftdi::setup[0])) {
-   auto r=Ftdi::setup[step]; if(r.request==4 && even)r.value=0x0208; uint8_t* p=control.t->data_buffer;
+   const auto& r=Ftdi::setup[step]; uint8_t* p=control.t->data_buffer;
    p[0]=0x40;p[1]=r.request;p[2]=r.value&255;p[3]=r.value>>8;p[4]=r.index&255;p[5]=r.index>>8;p[6]=p[7]=0;
    control.t->num_bytes=8;controlStarted=millis();submit(control,true);return;
   }
-  if(!active) {active=true;Serial.printf("FTDI_READY baud=9600 format=%s flow=none dtr=off rts=off tx=api_only\n",even?"8E1":"8N1");}
+  if(!active) {active=true;Serial.printf("FTDI_READY baud=9600 format=8E1 flow=none dtr=off rts=off tx=api_only\n");}
   if(tx.done) {tx.done=false;if(tx.t->status!=USB_TRANSFER_STATUS_COMPLETED || tx.t->actual_num_bytes!=tx.t->num_bytes) {fault("bulk_out",tx.t->status);return;}txBytes+=tx.t->actual_num_bytes;}
   if(rx.done) {
    rx.done=false;
@@ -80,7 +78,7 @@ class FtdiHost {
   if(!rx.busy) {rx.t->num_bytes=ep.mps;submit(rx);}
  }
  int read() {if(!used)return -1;int b=queue[tail];tail=(tail+1)%sizeof(queue);--used;return b;}
- // Explicit API only; called by the optional DS2 command, never by the USB-only probe.
+ // The DS2 monitor submits one request at a time through this API.
  // Copy before asynchronous submit.
  // Returns accepted bytes, not delivery acknowledgement; txBytes counts completion.
  size_t write(const uint8_t* data,size_t n) {

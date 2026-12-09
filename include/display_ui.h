@@ -7,21 +7,6 @@
 #include <iterator>
 
 namespace DisplayUi {
-// Pure logic: no GPIO, serial, USB or diagnostic requests here.
-class ForwardButton {
- bool raw_=false, stable_=false, armed_=false;
- uint32_t changed_=0;
-public:
- bool update(bool pressed,uint32_t now,uint32_t debounce) {
-  if(pressed!=raw_){raw_=pressed;changed_=now;}
-  if(uint32_t(now-changed_)<debounce)return false;
-  if(!raw_)armed_=true; // A button held at boot must first be released.
-  if(raw_==stable_)return false;
-  stable_=raw_;
-  if(!stable_ || !armed_)return false;
-  armed_=false;return true;
- }
-};
 
 class GearEstimator {
  uint32_t lastId_=0,lastAt_=0;
@@ -152,52 +137,29 @@ struct PageView {
  unsigned gear=0;
  bool fresh=false;
 };
-// A physical renderer consumes PageView without changing acquisition.
-struct Renderer { virtual ~Renderer()=default; virtual void present(const PageView&)=0; };
-
 class Model {
  std::size_t page_=0;
- Ms42::AnalogSnapshot snapshot_{};
  GearEstimator estimator_;
  unsigned gear_=0;
  bool fresh_=false;
  uint32_t epoch_=0;
 public:
  void next(){page_=(page_+1)%std::size(DisplayConfig::pages);}
- std::size_t index()const{return page_;}
  unsigned gear()const{return fresh_?gear_:0;}
  void update(const Ms42::AnalogSnapshot& snapshot,bool fresh,uint32_t sampleId,uint32_t at,uint32_t epoch) {
   if(epoch!=epoch_ || !fresh){estimator_.reset();gear_=0;}
-  epoch_=epoch;fresh_=fresh;snapshot_=snapshot;
+  epoch_=epoch;fresh_=fresh;
   if(fresh)gear_=estimator_.update(snapshot.rpm,snapshot.speedKph,sampleId,at);
  }
- Value value(DisplayConfig::FieldId field)const {
-  return fresh_?snapshotValue(snapshot_,gear_,field):Value{};
- }
- PageView view()const {
+ PageView view(const Ms42::AnalogSnapshot& snapshot)const {
   PageView view;view.page=&DisplayConfig::pages[page_];view.index=page_;view.count=std::size(DisplayConfig::pages);
   view.gear=gear();view.fresh=fresh_;
-  for(std::size_t i=0;i<view.page->count;++i){unsigned f=view.page->fields[i];view.cells[i]={&DisplayConfig::fields[f],value(static_cast<DisplayConfig::FieldId>(f))};}
+  for(std::size_t i=0;i<view.page->count;++i){
+   unsigned f=view.page->fields[i];
+   view.cells[i]={&DisplayConfig::fields[f],fresh_?snapshotValue(snapshot,gear_,static_cast<DisplayConfig::FieldId>(f)):Value{}};
+  }
   return view;
  }
 };
 
-// Bit order a,b,c,d,e,f,g. Generic digits also support offline bench simulation.
-inline uint8_t digitSegments(char symbol) {
- static constexpr uint8_t masks[]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
- if(symbol>='0' && symbol<='9')return masks[symbol-'0'];
- return symbol=='-'?0x40:0;
-}
-// Production gear indication: unknown is '-', never N/R/0 or gears 6..9.
-inline char gearSymbol(unsigned gear) { return gear>=1 && gear<=5?char('0'+gear):'-'; }
-inline uint8_t gearSegments(unsigned gear) {
- return digitSegments(gearSymbol(gear));
-}
-inline bool digitSegmentLevel(char symbol,unsigned segment,bool commonAnode) {
- const bool on=segment<7 && (digitSegments(symbol)&(1u<<segment));
- return commonAnode?!on:on;
-}
-inline bool segmentLevel(unsigned gear,unsigned segment,bool commonAnode) {
- return digitSegmentLevel(gearSymbol(gear),segment,commonAnode);
-}
 } // namespace DisplayUi

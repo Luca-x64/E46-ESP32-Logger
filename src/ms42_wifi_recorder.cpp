@@ -229,15 +229,11 @@ bool list(uint64_t before, TripInfo* out, size_t& count, bool& more) {
     return true;
 }
 
-ReadResult read(uint64_t trip, uint32_t offset, TripRecord* out, size_t& count, uint32_t& total) {
-    if (!mounted.load()) return ReadResult::Unavailable;
+TripArchive::ReadResult read(uint64_t trip, uint32_t offset, TripRecord* out, size_t& count, uint32_t& total) {
+    if (!mounted.load()) return TripArchive::ReadResult::IoError;
     ArchiveLock lock(pdMS_TO_TICKS(75));
-    if (!lock) return ReadResult::Unavailable;
-    switch (archive.read(trip, offset, out, count, total)) {
-        case TripArchive::ReadResult::Ok: return ReadResult::Ok;
-        case TripArchive::ReadResult::Missing: return ReadResult::Missing;
-        default: return ReadResult::IoError;
-    }
+    if (!lock) return TripArchive::ReadResult::IoError;
+    return archive.read(trip, offset, out, count, total);
 }
 } // namespace Ms42Wifi::Recorder
 #endif
