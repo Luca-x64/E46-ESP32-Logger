@@ -178,6 +178,7 @@ function dashboard() {
   };
   const refs = [];
   const diagnostics = [
+    ["baud", "K-line · baud"],
     ["reads", "Richieste ECU"], ["validFrames", "Frame validi"],
     ["rx", "FTDI RX · byte"], ["tx", "FTDI TX · byte"], ["lineErrors", "Errori di linea"],
     ["malformed", "Pacchetti non validi"], ["dropped", "Byte scartati"]
@@ -336,7 +337,8 @@ function dashboard() {
       response.locked || response.recording === "initializing";
     $("stop").disabled = !connected || controlsBusy || response.state === "stopping" ||
       !(response.running || response.waiting);
-    for (const [key] of diagnostics) $("diag-" + key).textContent = number.format(response[key]);
+    for (const [key] of diagnostics) $("diag-" + key).textContent =
+      Number.isFinite(response[key]) && (key !== "baud" || response.baud > 0) ? number.format(response[key]) : "—";
     const oled = connected ? response.oled : null;
     $("diag-oled").textContent = oled ? [
       oledLabels[oled.state] || oled.state,
@@ -617,7 +619,7 @@ function dashboard() {
     if (!sendingFirmware && !firmwareBoot && visible === "trips" && config &&
         !$("trip-list").children.length && !$("archive-state").textContent)
       loadTrips(true);
-    setTimeout(cycle, 1000);
+    setTimeout(cycle, config?.requestIntervalMs ?? 1000);
   }
   setInterval(refresh, 500);
   cycle();

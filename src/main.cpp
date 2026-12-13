@@ -7,12 +7,14 @@
 #include "ms42_wifi_recovery.h"
 #endif
 namespace {
-Ms42::Monitor monitor;
 #ifdef CAR_ENABLE_MS42_WIFI
+Ms42::Monitor monitor{true};
 Ms42App::WifiRecovery recovery;
 bool wifiCommand(Ms42::Monitor& controller, Ms42::Command request, uint32_t now) {
  return recovery.command(controller, request, now);
 }
+#else
+Ms42::Monitor monitor;
 #endif
 Ms42::ConsoleCommands commands;
 DisplayUi::Model display;
@@ -39,7 +41,7 @@ void beginMonitor() {
 #else
  constexpr const char* bootTx = "disabled";
 #endif
- Serial.printf("MS42_MONITOR mode=main_usb_ds2 boot_tx=%s commands=READ_MS42,START_MS42,LIVE_MS42,STOP_MS42,STATUS_MS42 bounded_max_reads=10 live=until_stop_or_fault interval_ms=1000 stale_ms=3000\n",bootTx);
+ Serial.printf("MS42_MONITOR mode=main_usb_ds2 boot_tx=%s commands=READ_MS42,START_MS42,LIVE_MS42,STOP_MS42,STATUS_MS42 bounded_max_reads=10 live=until_stop_or_fault interval_ms=%lu stale_ms=3000\n",bootTx,(unsigned long)Ms42::requestIntervalMs);
  Serial.println("MS42_NOTICE reference=ADX oil_candidate=displayed_unvalidated radiator_candidate=displayed_unvalidated lambda_ratio=unavailable o2_voltage=unavailable oil_pressure=unavailable");
  UsbHostRuntime::begin();
 #ifdef CAR_ENABLE_MS42_WIFI
@@ -65,7 +67,7 @@ void renderStatus(uint32_t now) {
    double(s.heaterPercent[0]),double(s.heaterPercent[1]),double(s.heaterPercent[2]),double(s.heaterPercent[3]));
  }
  const auto& h=UsbHostRuntime::ftdi;
- Serial.printf("FTDI_STATUS ready=%s rx=%lu tx=%lu errors=%lu malformed=%lu dropped=%lu\n",h.ready()?"yes":"no",(unsigned long)h.stats.bytes,(unsigned long)h.txBytes,(unsigned long)h.stats.lineErrors,(unsigned long)h.stats.malformed,(unsigned long)h.dropped);
+ Serial.printf("FTDI_STATUS ready=%s rx=%lu tx=%lu errors=%lu malformed=%lu dropped=%lu baud=%lu ecu_baud=%lu\n",h.ready()?"yes":"no",(unsigned long)h.stats.bytes,(unsigned long)h.txBytes,(unsigned long)h.stats.lineErrors,(unsigned long)h.stats.malformed,(unsigned long)h.dropped,(unsigned long)h.baud(),(unsigned long)monitor.baud());
 }
 void pollMonitor() {
 #ifdef CAR_ENABLE_MS42_WIFI

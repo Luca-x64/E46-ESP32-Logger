@@ -63,11 +63,9 @@ inline Screen compose(const DisplayUi::PageView& view, bool seenData) {
     if (!std::strcmp(title, "Tensione e aspirazione")) title = "Alimentazione";
     text(screen, 0, 0, title, right - 1);
     text(screen, 0, right, counter, cols);
-    // A six-value list uses the separator row and keeps the last row for status.
     constexpr unsigned maxListRows = rows - 2;
     const bool grid = view.page->count > maxListRows || !std::strcmp(view.page->layout, "grid");
-    const unsigned firstRow = !grid && view.page->count == maxListRows ? 1 : 2;
-    if (firstRow == 2) screen[1].fill('-');
+    screen[1].fill('-');
     const bool compact = grid && view.page->count > 4;
     for (unsigned i = 0; i < view.page->count; ++i) {
         const auto& cell = view.cells[i];
@@ -85,17 +83,16 @@ inline Screen compose(const DisplayUi::PageView& view, bool seenData) {
         } else {
             reading(value, cell, view.fresh, 10);
             const unsigned column = cols - unsigned(std::strlen(value));
-            text(screen, i + firstRow, 0, name, column - 1);
-            text(screen, i + firstRow, column, value, cols);
+            text(screen, i + 2, 0, name, column - 1);
+            text(screen, i + 2, column, value, cols);
         }
     }
-    const bool candidate = std::any_of(view.cells.begin(), view.cells.end(), [](const auto& cell) {
-        return cell.field && (!std::strcmp(cell.field->key, "oil_candidate_c") ||
-                              !std::strcmp(cell.field->key, "radiator_candidate_c"));
-    });
-    const char* status = seenData ? "DATI SCADUTI" : "ATTESA DATI ECU";
-    if (view.fresh) status = candidate ? "TEMP. NON VALIDATE" : "DATI LIVE";
-    text(screen, rows - 1, 0, status, cols);
+    if (!view.fresh) {
+        // A full list uses the last row for a reading, so show its status below the title.
+        const unsigned statusRow = !grid && view.page->count == maxListRows ? 1 : rows - 1;
+        screen[statusRow].fill(' ');
+        text(screen, statusRow, 0, seenData ? "DATI SCADUTI" : "ATTESA DATI ECU", cols);
+    }
     return screen;
 }
 

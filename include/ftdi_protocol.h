@@ -3,9 +3,11 @@
 #include <cstdint>
 namespace Ftdi {
 struct Request { uint8_t request; uint16_t value; uint16_t index; };
+// FT232R divisor encoding on the single-port device: 312.5 or 24 at 3 MHz.
+constexpr Request baud9600{3,0x4138,0}, baud125000{3,24,0};
 // FT232R single port, 9600 baud (3 MHz / 312.5), 8E1, no flow control.
 // Keep DTR/RTS deasserted, event/error character insertion disabled.
-constexpr Request setup[] = {{0,0,0},{4,0x0208,0},{3,0x4138,0},{2,0,0},
+constexpr Request setup[] = {{0,0,0},{4,0x0208,0},baud9600,{2,0,0},
  {1,0x0300,0},{6,0,0},{7,0,0},{9,16,0},{0,1,0},{0,2,0}};
 struct Stats { uint32_t bytes=0, malformed=0, lineErrors=0; };
 // Each USB packet, including status-only packets, has its own two-byte prefix.

@@ -125,6 +125,10 @@ inline Value snapshotValue(const Ms42::AnalogSnapshot& snapshot, unsigned gear, 
   case F::heater_post_b1_pct:v=snapshot.heaterPercent[2];break;
   case F::heater_post_b2_pct:v=snapshot.heaterPercent[3];break;
   case F::fan_raw:v=snapshot.fanRaw;break;
+  case F::fan_request_pct: {
+   constexpr unsigned maxStage=15;
+   return {snapshot.fanRaw*100.0/maxStage,snapshot.fanRaw<=maxStage};
+  }
   default:return {}; // LTFT: not in the decoded analog block.
  }
  return {v,std::isfinite(v)};

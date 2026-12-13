@@ -28,8 +28,8 @@ struct Sample {
 };
 
 class History {
-    // DS2 schedules at most one request per second, with room for boundary samples.
-    std::array<Sample, 620> samples_{};
+    // Include requests sent before the history window whose replies landed inside it.
+    std::array<Sample, (historyMs + Ms42::timeoutMs) / Ms42::requestIntervalMs + 1> samples_{};
     uint64_t latest_ = 0;
 public:
     Sample push(Sample sample) {

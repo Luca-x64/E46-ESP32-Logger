@@ -33,7 +33,8 @@ FIELDS = {
     'heater_pre_b2_pct': ('Risc. pre B2', '%', 1, ''),
     'heater_post_b1_pct': ('Risc. post B1', '%', 1, ''),
     'heater_post_b2_pct': ('Risc. post B2', '%', 1, ''),
-    'fan_raw': ('Ventola raw', '', 0, 'valore grezzo'),
+    'fan_raw': ('Ventola richiesta', '', 0, 'stadio richiesto dal climatizzatore, valore grezzo'),
+    'fan_request_pct': ('Ventola A/C', '%', 0, 'percentuale dello stadio richiesto dal climatizzatore (0-15)'),
 }
 
 

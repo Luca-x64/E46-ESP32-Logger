@@ -40,6 +40,7 @@ struct Status {
     const char* reason = "none";
     bool ready = false, running = false, waiting = false, locked = false, link = false;
     uint32_t reads = 0, samples = 0, rx = 0, tx = 0, errors = 0, malformed = 0, dropped = 0;
+    uint32_t baud = 0;
     RecoveryStatus recovery;
 };
 Status status;
@@ -144,6 +145,7 @@ esp_err_t config(httpd_req_t* req) {
     quote(json, sessionToken);
     json += R"(,"config":)"; quote(json, DisplayConfig::id);
     json += R"(,"staleMs":)"; number(json, Ms42::monitorStaleMs);
+    json += R"(,"requestIntervalMs":)"; number(json, Ms42::requestIntervalMs);
     json += R"(,"historyMs":)"; number(json, historyMs);
     json += R"(,"archiveLimit":)"; number(json, archiveLimit);
     json += R"(,"otaMaxBytes":)"; number(json, Ota::maxBytes());
@@ -206,6 +208,7 @@ esp_err_t live(httpd_req_t* req) {
     json += R"(,"locked":)"; boolean(json, current.locked);
     json += R"(,"reads":)"; number(json, current.reads);
     json += R"(,"validFrames":)"; number(json, current.samples);
+    json += R"(,"baud":)"; number(json, current.baud);
     json += R"(,"rx":)"; number(json, current.rx);
     json += R"(,"tx":)"; number(json, current.tx);
     json += R"(,"lineErrors":)"; number(json, current.errors);
@@ -482,7 +485,8 @@ void update(const Ms42::Monitor& monitor, bool ready, uint32_t ftdiRx, uint32_t 
             uint32_t errors, uint32_t malformed, uint32_t dropped, RecoveryStatus recovery) {
     const Status current{monitor.state(), monitor.reason(), ready, monitor.running(),
                          monitor.waiting(), monitor.locked(), monitor.linkValid(),
-                         monitor.attempts(), monitor.samples(), ftdiRx, ftdiTx, errors, malformed, dropped, recovery};
+                         monitor.attempts(), monitor.samples(), ftdiRx, ftdiTx, errors, malformed, dropped,
+                         monitor.baud(), recovery};
     portENTER_CRITICAL(&liveLock);
     status = current;
     portEXIT_CRITICAL(&liveLock);
