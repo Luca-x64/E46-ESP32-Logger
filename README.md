@@ -9,6 +9,8 @@ Monitor di sola lettura per la BMW E46 320i del 2000 con DME MS42. L’ESP32-S3 
 
 [![Guarda il video](https://img.youtube.com/vi/tyJo-NBRgyg/0.jpg)](https://youtube.com/shorts/tyJo-NBRgyg)
 
+
+
 ## Da dove partire
 
 | Se devi | Leggi |
@@ -22,3 +24,11 @@ Monitor di sola lettura per la BMW E46 320i del 2000 con DME MS42. L’ESP32-S3 
 | Consultare lo stato del progetto | [Stato e verifiche](docs/STATO_E_VERIFICHE.md) |
 
 Il target predefinito `esp32s3-ms42-monitor` acquisisce su comando. Il target `esp32s3-ms42-wifi` avvia l’acquisizione automaticamente quando il collegamento è pronto. Il target separato `esp32s3` offre la predisposizione per CAN in ascolto, K-Line diretta e I-bus, disabilitati nel profilo standard. [Scelta del firmware](docs/GUIDA_UTENTE.md#scegliere-il-firmware)
+
+## License
+
+Licensed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
+
+**Author:** [Luca](https://github.com/TUO-USERNAME)
+
+Commercial use, sale and commercial redistribution are prohibited without prior written permission.
