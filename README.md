@@ -9,7 +9,7 @@ Monitor di sola lettura per la BMW E46 320i del 2000 con DME MS42. L’ESP32-S3 
 
 [![Guarda il video](https://img.youtube.com/vi/tyJo-NBRgyg/0.jpg)](https://youtube.com/shorts/tyJo-NBRgyg)
 
-
+https://www.youtube.com/shorts/tyJo-NBRgyg
 
 ## Da dove partire
 
