@@ -29,6 +29,6 @@ Il target predefinito `esp32s3-ms42-monitor` acquisisce su comando. Il target `e
 
 Licensed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
 
-**Author:** [Luca](https://github.com/TUO-USERNAME)
+**Author:** [Luca](https://github.com/Luca-x64)
 
 Commercial use, sale and commercial redistribution are prohibited without prior written permission.
