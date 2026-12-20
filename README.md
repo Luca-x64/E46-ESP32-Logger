@@ -3,10 +3,9 @@
 
 Monitor di sola lettura per la BMW E46 320i del 2000 con DME MS42. L’ESP32-S3 acquisisce i dati via FT232R e li mostra su OLED, display a sette segmenti e console PC. Il firmware Wi-Fi aggiunge dashboard Web, aggiornamento OTA e archivio dei viaggi. I sorgenti Android permettono di consultare e sincronizzare i viaggi.
 
-
+<img width="3000" height="4000" alt="PXL_20261207_123206864" src="https://github.com/user-attachments/assets/cf7406ee-c5cc-4a69-bb70-d2d24a4a2c71" />
 <img width="3000" height="4000" alt="PXL_20261205_142920882" src="https://github.com/user-attachments/assets/9a978481-b221-4f66-9642-3be083d1e3ad" />
-<img width="3000" height="4000" alt="PXL_20261206_154558861" src="https://github.com/user-attachments/assets/6631f617-312a-4565-b3b0-f12330e0813d" />
-<img width="3000" height="4000" alt="PXL_20261205_144735715" src="https://github.com/user-attachments/assets/da93ded6-55f0-4b60-aaac-a914549a16c4" />
+<img width="3000" height="4000" alt="PXL_20261206_154558861" src="https://github.com/user-attachments/assets/6631f617-312a-4565-b3b0-f12330e0813d" />[![Guarda il video](https://img.youtube.com/vi/tyJo-NBRgyg/0.jpg)](https://youtube.com/shorts/tyJo-NBRgyg)
 
 ## Da dove partire
 
